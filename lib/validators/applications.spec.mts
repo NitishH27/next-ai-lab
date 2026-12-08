@@ -80,3 +80,62 @@ test("updateApplicationSchema accepts partial updates", () => {
 test("updateApplicationSchema rejects an empty update", () => {
   assert.equal(updateApplicationSchema.safeParse({}).success, false);
 });
+
+const baseApplication = {
+  company: "Acme",
+  role: "Engineer",
+  appliedAt: "2026-10-28T12:00:00.000Z",
+};
+
+test("application details are trimmed, and empty values become null", () => {
+  const parsed = createApplicationSchema.parse({
+    ...baseApplication,
+    jobUrl: "  https://jobs.example.com/123  ",
+    location: "  Pune  ",
+    salary: "",
+    notes: "   ",
+  });
+
+  assert.equal(parsed.jobUrl, "https://jobs.example.com/123");
+  assert.equal(parsed.location, "Pune");
+  assert.equal(parsed.salary, null);
+  assert.equal(parsed.notes, null);
+});
+
+test("application details are optional and accept null to clear a field", () => {
+  const parsed = createApplicationSchema.parse(baseApplication);
+  assert.equal(parsed.jobUrl, undefined);
+
+  const update = updateApplicationSchema.parse({ notes: null });
+  assert.equal(update.notes, null);
+  assert.equal(update.status, undefined);
+});
+
+test("job URL must be an absolute http or https URL", () => {
+  for (const jobUrl of ["javascript:alert(1)", "ftp://example.com", "jobs.example.com", "/careers"]) {
+    assert.equal(
+      createApplicationSchema.safeParse({ ...baseApplication, jobUrl }).success,
+      false,
+      jobUrl,
+    );
+  }
+});
+
+test("application details reject overlong values", () => {
+  assert.equal(
+    createApplicationSchema.safeParse({ ...baseApplication, location: "x".repeat(201) }).success,
+    false,
+  );
+  assert.equal(
+    createApplicationSchema.safeParse({ ...baseApplication, salary: "x".repeat(101) }).success,
+    false,
+  );
+  assert.equal(
+    createApplicationSchema.safeParse({ ...baseApplication, notes: "x".repeat(2001) }).success,
+    false,
+  );
+  assert.equal(
+    createApplicationSchema.safeParse({ ...baseApplication, notes: "x".repeat(2000) }).success,
+    true,
+  );
+});

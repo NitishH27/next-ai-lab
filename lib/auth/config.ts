@@ -4,6 +4,7 @@ import { betterAuth, type BetterAuthOptions } from 'better-auth';
 import { nextCookies } from 'better-auth/next-js';
 import { mongodbAdapter } from '@better-auth/mongo-adapter';
 import {
+  sendPasswordResetEmail,
   sendSignInAlertEmail,
   sendVerificationEmail,
   sendWelcomeEmail,
@@ -32,6 +33,14 @@ const sharedAuthOptions: BetterAuthOptions = {
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,
+    // Not awaited: a slower response for known emails would reveal which accounts exist.
+    sendResetPassword: async ({ user, url }) => {
+      void sendPasswordResetEmail({ user, url }).catch((error) => {
+        logEmailFailure('Password reset email failed.', error);
+      });
+    },
+    resetPasswordTokenExpiresIn: 60 * 60,
+    revokeSessionsOnPasswordReset: true,
   },
   emailVerification: {
     sendOnSignUp: true,
@@ -92,14 +101,33 @@ const sharedAuthOptions: BetterAuthOptions = {
   plugins: [nextCookies()],
 };
 
+const isProduction = env.NODE_ENV === 'production';
+
+// `next dev` may move to another port when the default one is taken. Follow the
+// incoming request's loopback origin so cookies, redirects, and verification
+// links match the port actually serving the app.
+const devBaseURL: BetterAuthOptions['baseURL'] = {
+  allowedHosts: ['localhost:*', '127.0.0.1:*'],
+  protocol: 'http',
+  fallback: env.BETTER_AUTH_URL || 'http://localhost:3000',
+};
+
+const trustedOrigins = Array.from(
+  new Set([
+    env.BETTER_AUTH_URL || 'http://localhost:3000',
+    'http://localhost:3000',
+    ...(isProduction ? [] : ['http://localhost:*', 'http://127.0.0.1:*']),
+  ]),
+);
+
 const getAuth = async () => {
   if (process.env.NEXT_PHASE === 'phase-production-build') {
     return betterAuth({
       ...sharedAuthOptions,
       database: mongodbAdapter({} as never),
       secret: env.BETTER_AUTH_SECRET || 'build-time-secret',
-      baseURL: env.BETTER_AUTH_URL || 'http://localhost:3000',
-      trustedOrigins: [env.BETTER_AUTH_URL || 'http://localhost:3000', 'http://localhost:3000'],
+      baseURL: isProduction ? env.BETTER_AUTH_URL || 'http://localhost:3000' : devBaseURL,
+      trustedOrigins,
     });
   }
 
@@ -110,7 +138,7 @@ const getAuth = async () => {
       ...sharedAuthOptions,
       database: mongodbAdapter(db, { client }),
       secret: env.BETTER_AUTH_SECRET,
-      baseURL: env.BETTER_AUTH_URL,
+      baseURL: isProduction ? env.BETTER_AUTH_URL : devBaseURL,
       session: {
         ...sharedAuthOptions.session,
         cookieCache: {
@@ -127,17 +155,15 @@ const getAuth = async () => {
           path: '/',
         },
       },
-      trustedOrigins: [
-        env.BETTER_AUTH_URL,
-        'http://localhost:3000',
-      ],
+      trustedOrigins,
     });
   } catch {
     return betterAuth({
       ...sharedAuthOptions,
       database: mongodbAdapter({} as never),
       secret: env.BETTER_AUTH_SECRET || 'build-time-secret',
-      baseURL: env.BETTER_AUTH_URL || 'http://localhost:3000',
+      baseURL: isProduction ? env.BETTER_AUTH_URL || 'http://localhost:3000' : devBaseURL,
+      trustedOrigins,
     });
   }
 };

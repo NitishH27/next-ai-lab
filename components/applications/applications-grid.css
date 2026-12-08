@@ -84,7 +84,7 @@
   display: grid;
   width: 100%;
   min-height: var(--row-height);
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.6fr) 132px 148px 168px;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.6fr) minmax(0, 1fr) 132px 148px 168px;
   align-items: center;
   gap: 20px;
   padding: 0 20px;
@@ -449,6 +449,29 @@
 
 .drawer-actions .button {
   flex: 1 1 0;
+}
+
+.field-optional {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.drawer-delete {
+  justify-self: start;
+}
+
+.drawer-delete-confirm {
+  display: grid;
+  gap: 12px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--border);
+}
+
+.drawer-delete-confirm p {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-ui);
+  line-height: 1.45;
 }
 
 @keyframes drawer-fade {

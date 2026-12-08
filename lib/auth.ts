@@ -39,3 +39,17 @@ export function validateSignup(
   return errors;
 }
 
+export function validatePasswordReset(password: string, confirmPassword: string): FieldErrors {
+  const errors: FieldErrors = {};
+
+  if (password.length < 8) {
+    errors.password = "Password must be at least 8 characters.";
+  }
+
+  if (confirmPassword !== password) {
+    errors.confirmPassword = "Passwords do not match.";
+  }
+
+  return errors;
+}
+

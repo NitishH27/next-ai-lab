@@ -37,5 +37,9 @@ export function serializeApplication(doc: Record<string, unknown>) {
     appliedAt: serializeDate(doc.appliedAt),
     status: doc.status as string,
     statusChangedAt: serializeDate(doc.statusChangedAt),
+    jobUrl: (doc.jobUrl as string | null | undefined) ?? null,
+    location: (doc.location as string | null | undefined) ?? null,
+    salary: (doc.salary as string | null | undefined) ?? null,
+    notes: (doc.notes as string | null | undefined) ?? null,
   };
 }

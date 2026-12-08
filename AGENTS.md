@@ -6,7 +6,7 @@ Always read this file (the repository rules) before making any changes to code.
 
 ## Project Structure
 
-This repository is a small Next.js App Router application. Keep route and layout code in `app/` (`page.tsx`, `layout.tsx`, and shared styles in `globals.css`). Static assets belong in `public/`. There is currently no test directory or test framework; add tests alongside new features or in a clearly named test folder when a framework is introduced.
+This repository is a small Next.js App Router application. Keep route and layout code in `app/` (`page.tsx`, `layout.tsx`, and shared styles in `globals.css`). Static assets belong in `public/`. Reusable UI lives in `components/`, shared helpers and server code in `lib/`, and index migrations in `migrations/`; see `ARCHITECTURE.md` for the full layout. Tests are `*.spec.mts` files next to the code they cover.
 
 ## Development and Build Commands
 
@@ -23,7 +23,7 @@ Use TypeScript and React components in `.tsx` files. Follow the existing two-spa
 
 ## Testing and Validation
 
-No automated test framework or coverage requirement is configured yet. Before submitting changes, run `npm run lint`; for changes affecting app behavior or production output, also run `npm run build`. Add focused tests when introducing a test framework or significant behavior.
+Tests use the built-in Node test runner: `npm test` runs the unit specs listed in `package.json` (add new spec files to that list), and `npm run test:integration` runs the Atlas-backed suite against `jobflow_test`. There is no coverage requirement. Before submitting changes, run `npm test` and `npm run lint`; for changes affecting app behavior or production output, also run `npm run build`.
 Add .spec files for all new components created.
 
 ## Commits and Pull Requests

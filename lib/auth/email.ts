@@ -1,4 +1,5 @@
 import {
+  passwordResetEmailContent,
   signInAlertEmailContent,
   verificationEmailContent,
   welcomeEmailContent,
@@ -9,6 +10,7 @@ export {
   escapeHtml,
   formatSignInTime,
   getFirstName,
+  passwordResetEmailContent,
   renderEmailLayout,
   signInAlertEmailContent,
   summarizeUserAgent,
@@ -139,6 +141,35 @@ export async function sendVerificationEmail({
     user.email,
     verificationEmailContent(url, user.name),
   );
+}
+
+/**
+ * Sends the Better Auth password reset email. Same delivery rules as
+ * verification: log the link in development, require a key in production.
+ */
+export async function sendPasswordResetEmail({
+  user,
+  url,
+}: {
+  user: EmailUser;
+  url: string;
+}): Promise<void> {
+  const config = getResendConfig();
+
+  if (!config) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error(
+        "RESEND_API_KEY is not set, so password reset emails cannot be sent. Add it to the environment before deploying.",
+      );
+    }
+
+    console.info(
+      `[auth] Password reset email for ${user.email} was not sent (no RESEND_API_KEY). Open this link:\n${url}\n`,
+    );
+    return;
+  }
+
+  await postEmail(config, user.email, passwordResetEmailContent(url, user.name));
 }
 
 /**

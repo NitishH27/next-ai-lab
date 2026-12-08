@@ -235,6 +235,8 @@ Primary navigation lives in a sticky top navigation bar. There is no sidebar, co
 - Status is a 6px dot plus a 12px/500 text label. Use the status mapping above. Do not use filled status pills or colored row backgrounds.
 - The empty and loading states are plain, without a dashed border or circular icon chip. Use a single 20px `text-muted` icon, a 14px `text-muted` message, and the primary add action where appropriate. Keep skeleton rows aligned to the 48px row rhythm.
 - The application drawer uses `surface-raised`, a 1px `border`, `--shadow-overlay`, a 16px radius on the inline edge, 24px padding, and a 16px radius only for the overlay surface. The title is 20px/600, labels are 13px/500, inputs are 44px, and the footer actions are 44px. Keep the existing focus trap, validation, keyboard behavior, and field layout.
+- Optional drawer fields (Job URL, Location, Salary, Notes) follow the required ones; their labels end in a 400-weight `text-muted` `(optional)`. Notes is a textarea with the input styles, a 6rem minimum height, and vertical resize only.
+- In edit mode, a `button-danger` (`danger` text and border, 16px `trash-2` icon) below the footer starts deletion. It swaps in place to a confirmation row above a 1px `border` divider: a 14px `text` question, a secondary Cancel, and a `button-danger-filled` Delete. There is no browser `confirm()` dialog.
 
 ### Transactional email
 

@@ -1,15 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
-import { createApplicationAction, updateApplicationAction } from "@/app/(workspace)/applications/actions";
+import { Trash2, X } from "lucide-react";
+import {
+  createApplicationAction,
+  deleteApplicationAction,
+  updateApplicationAction,
+} from "@/app/(workspace)/applications/actions";
 
-type ApplicationFormData = {
+export type ApplicationFormData = {
   id?: string;
   company: string;
   role: string;
   appliedAt: string;
   status: "applied" | "screening" | "interview" | "offer" | "rejected" | "withdrawn";
+  jobUrl: string;
+  location: string;
+  salary: string;
+  notes: string;
 };
 
 type ApplicationFormDrawerProps = {
@@ -24,7 +32,17 @@ const emptyForm: ApplicationFormData = {
   role: "",
   appliedAt: "",
   status: "applied",
+  jobUrl: "",
+  location: "",
+  salary: "",
+  notes: "",
 };
+
+const detailFields = [
+  { key: "jobUrl", label: "Job URL", maxLength: 2048, type: "url" },
+  { key: "location", label: "Location", maxLength: 200, type: "text" },
+  { key: "salary", label: "Salary", maxLength: 100, type: "text" },
+] as const;
 
 const statusOptions = [
   { value: "applied", label: "Applied" },
@@ -49,6 +67,7 @@ export function ApplicationFormDrawer({
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
   const firstInputRef = useRef<HTMLInputElement>(null);
   const onCloseRef = useRef(onClose);
@@ -137,6 +156,12 @@ export function ApplicationFormDrawer({
     if (!validate()) return;
 
     setIsSubmitting(true);
+    const details = {
+      jobUrl: formData.jobUrl,
+      location: formData.location,
+      salary: formData.salary,
+      notes: formData.notes,
+    };
     try {
       if (mode === "create") {
         const result = await createApplicationAction({
@@ -144,6 +169,7 @@ export function ApplicationFormDrawer({
           role: formData.role.trim(),
           appliedAt: formData.appliedAt,
           status: formData.status,
+          ...details,
         });
         if (result.error) {
           setErrors({ general: result.error });
@@ -157,6 +183,7 @@ export function ApplicationFormDrawer({
           role: formData.role.trim(),
           appliedAt: formData.appliedAt,
           status: formData.status,
+          ...details,
         });
         if (result.error) {
           setErrors({ general: result.error });
@@ -167,6 +194,27 @@ export function ApplicationFormDrawer({
       }
     } catch {
       setErrors({ general: "An error occurred. Please try again." });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!formData.id) return;
+
+    setIsSubmitting(true);
+    try {
+      const result = await deleteApplicationAction(formData.id);
+      if (result.error) {
+        setErrors({ general: result.error });
+        setConfirmingDelete(false);
+      } else {
+        onSuccess?.();
+        onClose();
+      }
+    } catch {
+      setErrors({ general: "An error occurred. Please try again." });
+      setConfirmingDelete(false);
     } finally {
       setIsSubmitting(false);
     }
@@ -276,6 +324,34 @@ export function ApplicationFormDrawer({
             )}
           </div>
 
+          {detailFields.map((field) => (
+            <div className="form-field" key={field.key}>
+              <label htmlFor={field.key}>
+                {field.label} <span className="field-optional">(optional)</span>
+              </label>
+              <input
+                id={field.key}
+                type={field.type}
+                value={formData[field.key]}
+                onChange={(e) => setFormData({ ...formData, [field.key]: e.target.value })}
+                maxLength={field.maxLength}
+              />
+            </div>
+          ))}
+
+          <div className="form-field">
+            <label htmlFor="notes">
+              Notes <span className="field-optional">(optional)</span>
+            </label>
+            <textarea
+              id="notes"
+              rows={4}
+              value={formData.notes}
+              onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+              maxLength={2000}
+            />
+          </div>
+
           <div className="drawer-actions">
             <button type="button" onClick={onClose} className="button button-secondary" disabled={isSubmitting}>
               Cancel
@@ -284,6 +360,42 @@ export function ApplicationFormDrawer({
               {isSubmitting ? "Saving..." : mode === "create" ? "Create application" : "Save changes"}
             </button>
           </div>
+
+          {mode === "edit" ? (
+            confirmingDelete ? (
+              <div className="drawer-delete-confirm" role="group" aria-labelledby="delete-confirm-label">
+                <p id="delete-confirm-label">Delete this application? This can&apos;t be undone.</p>
+                <div className="drawer-actions">
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    onClick={() => setConfirmingDelete(false)}
+                    disabled={isSubmitting}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-danger-filled"
+                    onClick={handleDelete}
+                    disabled={isSubmitting}
+                  >
+                    {isSubmitting ? "Deleting..." : "Delete"}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="button button-danger drawer-delete"
+                onClick={() => setConfirmingDelete(true)}
+                disabled={isSubmitting}
+              >
+                <Trash2 size={16} strokeWidth={1.75} absoluteStrokeWidth aria-hidden="true" />
+                Delete application
+              </button>
+            )
+          ) : null}
         </form>
       </div>
     </div>

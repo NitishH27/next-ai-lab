@@ -3,7 +3,11 @@ import 'server-only';
 import { ObjectId } from 'mongodb';
 import { getApplicationsCollection } from '@/lib/db/collections';
 import { ApplicationStatus } from '@/lib/applications';
-import { assertAppliedAtNotFuture } from '@/lib/validators/applications';
+import {
+  APPLICATION_DETAIL_FIELDS,
+  assertAppliedAtNotFuture,
+  type ApplicationDetails,
+} from '@/lib/validators/applications';
 
 function toObjectId(id: string): ObjectId | null {
   try {
@@ -29,7 +33,7 @@ export async function listApplications(userId: string) {
 
 export async function createApplication(
   userId: string,
-  data: { company: string; role: string; appliedAt: Date; status?: ApplicationStatus },
+  data: { company: string; role: string; appliedAt: Date; status?: ApplicationStatus } & ApplicationDetails,
 ) {
   const collection = await getApplicationsCollection();
   const uid = toObjectId(userId);
@@ -47,6 +51,10 @@ export async function createApplication(
     appliedAt,
     status,
     statusChangedAt: appliedAt,
+    jobUrl: data.jobUrl ?? null,
+    location: data.location ?? null,
+    salary: data.salary ?? null,
+    notes: data.notes ?? null,
     createdAt: now,
     updatedAt: now,
   });
@@ -58,7 +66,8 @@ export async function createApplication(
 export async function updateApplication(
   userId: string,
   id: string,
-  updates: Partial<{ company: string; role: string; appliedAt: Date; status: ApplicationStatus }>,
+  updates: Partial<{ company: string; role: string; appliedAt: Date; status: ApplicationStatus }> &
+    ApplicationDetails,
 ) {
   const collection = await getApplicationsCollection();
   const uid = toObjectId(userId);
@@ -76,6 +85,9 @@ export async function updateApplication(
   if (updates.appliedAt !== undefined) {
     assertAppliedAtNotFuture(updates.appliedAt, now);
     set.appliedAt = updates.appliedAt;
+  }
+  for (const field of APPLICATION_DETAIL_FIELDS) {
+    if (updates[field] !== undefined) set[field] = updates[field];
   }
   if (updates.status !== undefined && updates.status !== existing.status) {
     set.status = updates.status;

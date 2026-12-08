@@ -1,13 +1,32 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+const headings = {
+  login: {
+    title: "Sign in to JobFlow",
+    description: "Pick up where you left off and keep every opportunity moving.",
+  },
+  signup: {
+    title: "Create your JobFlow account",
+    description: "Track applications and next steps in one calm workspace.",
+  },
+  forgot: {
+    title: "Reset your password",
+    description: "Enter your account email and we'll send you a reset link.",
+  },
+  reset: {
+    title: "Choose a new password",
+    description: "Use at least 8 characters. You'll sign in again on every device.",
+  },
+};
+
 type AuthShellProps = {
   children: ReactNode;
-  variant: "login" | "signup";
+  variant: keyof typeof headings;
 };
 
 export default function AuthShell({ children, variant }: AuthShellProps) {
-  const isLogin = variant === "login";
+  const heading = headings[variant];
 
   return (
     <main className="auth-page">
@@ -17,12 +36,8 @@ export default function AuthShell({ children, variant }: AuthShellProps) {
           JobFlow
         </Link>
         <div className="auth-form-heading">
-          <h1>{isLogin ? "Sign in to JobFlow" : "Create your JobFlow account"}</h1>
-          <p>
-            {isLogin
-              ? "Pick up where you left off and keep every opportunity moving."
-              : "Track applications and next steps in one calm workspace."}
-          </p>
+          <h1>{heading.title}</h1>
+          <p>{heading.description}</p>
         </div>
         {children}
       </div>

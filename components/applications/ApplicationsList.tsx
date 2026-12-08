@@ -14,7 +14,7 @@ import dayjs from "dayjs";
 import { Briefcase, ChevronRight, Plus, Search } from "lucide-react";
 import { getApplicationsAction } from "@/app/(workspace)/applications/actions";
 import type { ApplicationStatus } from "@/lib/applications";
-import { ApplicationFormDrawer } from "./ApplicationFormDrawer";
+import { ApplicationFormDrawer, type ApplicationFormData } from "./ApplicationFormDrawer";
 
 // Register AG Grid modules
 ModuleRegistry.registerModules([AllCommunityModule]);
@@ -29,6 +29,10 @@ type ApplicationRow = {
   appliedAt: string;
   status: ApplicationStatus;
   statusChangedAt: string;
+  jobUrl: string | null;
+  location: string | null;
+  salary: string | null;
+  notes: string | null;
 };
 
 const DATE_FORMAT = "DD MMM YY";
@@ -60,6 +64,16 @@ function RoleCellRenderer({ value }: ICellRendererParams<ApplicationRow>) {
     <Cell>
       <span className="app-cell-text" title={value}>
         {value}
+      </span>
+    </Cell>
+  );
+}
+
+function LocationCellRenderer({ value }: ICellRendererParams<ApplicationRow>) {
+  return (
+    <Cell>
+      <span className="app-cell-text" title={value ?? undefined}>
+        {value || "—"}
       </span>
     </Cell>
   );
@@ -117,6 +131,13 @@ const applicationColumnDefs: ColDef<ApplicationRow>[] = [
     cellRenderer: RoleCellRenderer,
   },
   {
+    field: "location",
+    headerName: "Location",
+    flex: 1,
+    minWidth: 140,
+    cellRenderer: LocationCellRenderer,
+  },
+  {
     field: "appliedAt",
     headerName: "Applied",
     width: 132,
@@ -153,13 +174,7 @@ export function ApplicationsList() {
   const [isLoading, setIsLoading] = useState(true);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [drawerMode, setDrawerMode] = useState<"create" | "edit">("create");
-  const [editingData, setEditingData] = useState<{
-    id: string;
-    company: string;
-    role: string;
-    appliedAt: string;
-    status: ApplicationStatus;
-  } | null>(null);
+  const [editingData, setEditingData] = useState<ApplicationFormData | null>(null);
 
   const fetchApplications = async () => {
     const result = await getApplicationsAction();
@@ -204,6 +219,10 @@ export function ApplicationsList() {
       role: row.role,
       appliedAt: dayjs(row.appliedAt).format("YYYY-MM-DD"),
       status: row.status,
+      jobUrl: row.jobUrl ?? "",
+      location: row.location ?? "",
+      salary: row.salary ?? "",
+      notes: row.notes ?? "",
     });
     setIsDrawerOpen(true);
   };
@@ -240,6 +259,7 @@ export function ApplicationsList() {
       (app) =>
         app.company.toLowerCase().includes(lower) ||
         app.role.toLowerCase().includes(lower) ||
+        (app.location ?? "").toLowerCase().includes(lower) ||
         app.status.toLowerCase().includes(lower)
     );
   }, [applications, searchText]);
@@ -277,6 +297,7 @@ export function ApplicationsList() {
           <span className="visually-hidden">Loading applications…</span>
           {[0, 1, 2].map((row) => (
             <div className="applications-skeleton-row" key={row}>
+              <span className="applications-skeleton-bar" />
               <span className="applications-skeleton-bar" />
               <span className="applications-skeleton-bar" />
               <span className="applications-skeleton-bar" />

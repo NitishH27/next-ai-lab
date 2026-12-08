@@ -289,6 +289,27 @@ export function verificationEmailContent(url: string, name?: string | null): Ema
   });
 }
 
+export function passwordResetEmailContent(url: string, name?: string | null): EmailContent {
+  const safeUrl = toSafeHttpUrl(url);
+  if (!safeUrl) {
+    throw new Error("Password reset URL must be an absolute http or https URL.");
+  }
+
+  const greeting = createGreeting(name);
+  const intro =
+    "We received a request to reset the password for your JobFlowAI account. This link expires in 1 hour.";
+  const noteText = "If you didn't request a reset, you can ignore this email. Your password won't change.";
+
+  return buildContent("Reset your JobFlowAI password", "Use this link to choose a new JobFlowAI password. It expires in 1 hour.", {
+    heading: "Reset your password",
+    bodyHtml: paragraph(escapeHtml(greeting)) + paragraph(intro),
+    bodyText: `${greeting}\n\n${intro}`,
+    button: { label: "Reset password", url: safeUrl },
+    noteHtml: escapeHtml(noteText),
+    noteText,
+  });
+}
+
 export function welcomeEmailContent({
   name,
   appUrl,

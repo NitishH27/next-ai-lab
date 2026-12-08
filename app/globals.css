@@ -611,13 +611,22 @@ textarea:focus-visible {
   text-align: center;
 }
 
-.auth-switch a {
+.auth-forgot {
+  margin: -0.5rem 0 0;
+  font-size: var(--text-ui);
+  line-height: 1.45;
+  text-align: end;
+}
+
+.auth-switch a,
+.auth-forgot a {
   color: var(--accent-text);
   font-weight: 500;
   text-underline-offset: 3px;
 }
 
-.auth-switch a:hover {
+.auth-switch a:hover,
+.auth-forgot a:hover {
   text-decoration: underline;
 }
 
@@ -637,7 +646,8 @@ textarea:focus-visible {
 }
 
 .form-field input,
-.form-field select {
+.form-field select,
+.form-field textarea {
   width: 100%;
   height: var(--control-height);
   padding: 0.625rem 0.75rem;
@@ -654,6 +664,12 @@ textarea:focus-visible {
 
 .form-field select {
   cursor: pointer;
+}
+
+.form-field textarea {
+  height: auto;
+  min-height: 6rem;
+  resize: vertical;
 }
 
 .form-field input::placeholder {
@@ -754,6 +770,18 @@ textarea:focus-visible {
   color: var(--text);
 }
 
+.button-danger {
+  border-color: var(--danger);
+  background: transparent;
+  color: var(--danger);
+}
+
+.button-danger-filled {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--canvas);
+}
+
 .button-google {
   border-color: var(--border-control);
   background: transparent;
@@ -770,7 +798,8 @@ textarea:focus-visible {
 
 @media (hover: hover) {
   .form-field input:hover,
-  .form-field select:hover {
+  .form-field select:hover,
+  .form-field textarea:hover {
     border-color: var(--border-strong);
   }
 
@@ -785,6 +814,10 @@ textarea:focus-visible {
 
   .button-secondary:not(:disabled):hover {
     border-color: var(--border-strong);
+    background: var(--surface-hover);
+  }
+
+  .button-danger:not(:disabled):hover {
     background: var(--surface-hover);
   }
 }
