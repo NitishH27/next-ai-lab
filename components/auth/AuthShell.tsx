@@ -18,6 +18,10 @@ const headings = {
     title: "Choose a new password",
     description: "Use at least 8 characters. You'll sign in again on every device.",
   },
+  unsubscribe: {
+    title: "Follow-up reminder emails",
+    description: "Daily emails about applications that are due for a follow-up.",
+  },
 };
 
 type AuthShellProps = {

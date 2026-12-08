@@ -49,11 +49,17 @@ const detailSchemas = {
   notes: optionalText(2000, "Notes must be 2000 characters or fewer.").nullish(),
 };
 
+// Any date, past or future; null clears it. Omitted on create means "use the status default".
+const followUpOnSchema = z.coerce
+  .date({ error: "Follow-up date must be a valid date." })
+  .nullish();
+
 export const createApplicationSchema = z.object({
   company: companySchema,
   role: roleSchema,
   appliedAt: appliedAtSchema,
   status: applicationStatusSchema.optional().default("applied"),
+  followUpOn: followUpOnSchema,
   ...detailSchemas,
 });
 
@@ -63,6 +69,7 @@ export const updateApplicationSchema = z
     role: roleSchema.optional(),
     appliedAt: appliedAtSchema.optional(),
     status: applicationStatusSchema.optional(),
+    followUpOn: followUpOnSchema,
     ...detailSchemas,
   })
   .refine((data) => Object.keys(data).length > 0, {

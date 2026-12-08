@@ -2,6 +2,20 @@
 
 This file records repository changes made by Codex, with a dated title and a brief summary for each prompt that changes the project.
 
+## 2026-12-08 — Implement PRD-013 follow-up reminders
+
+- Applications gain `followUpOn`. Defaults come from the status (applied 7, screening 5, interview 2, offer 3 days; closed statuses clear it), a date the user changes wins, and it is set from the drawer's new "Follow up on" field.
+- The dashboard shows a Follow-ups panel (due today or earlier, most overdue first) with a Done action and links that open the application drawer through `/applications?edit=<id>`.
+- Added a daily digest: `vercel.json` cron at 03:30 UTC → `app/api/cron/follow-ups` (`CRON_SECRET`), `lib/follow-up-digest.ts`, a Resend batch send, a once-per-day claim on `profiles`, and an 80/day cap. Added a profile Email reminders setting and the signed `/unsubscribe` page.
+- Decisions recorded in PRD-013: no back-fill and no separate snooze button. No migration.
+- Validation: `npm test` (108), `npm run lint` (0 errors; 12 pre-existing warnings), and `npm run build` pass. Not run: a live cron call, a real digest send, and in-browser checks of the new panel and drawer field.
+
+## 2026-12-08 — Add requirements analysis and proposed PRD-013 to PRD-015
+
+- Added `docs/requirements/requirements-jobflowai.md`. It covers: jobs to be done for follow-ups, capture, and tailoring; a solution-free need hierarchy; constraints, including no paid services, the daily cron and free email quota limits, and personal data; unvalidated assumptions, including whether a usable free AI option exists (A2); a pre-mortem; a force-ranked scope; and deferred items with triggers.
+- Added PRD-013 (follow-up reminders), PRD-014 (paste-to-fill capture plus the shared AI consent, cap, fallback, and privacy rules), and PRD-015 (tailoring assist with a grounding rule) to `PRD.md` as Proposed. Added the PRD-013.0–015.0 grilling tasks to `TASKS.md` To Do.
+- Validation: documentation only; no code changed.
+
 ## 2026-12-08 — Add PRD-011 password reset and PRD-012 application details and delete
 
 - Added PRD-011 and PRD-012 to `PRD.md` and their six tasks to `TASKS.md`; both are Complete.

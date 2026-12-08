@@ -26,6 +26,8 @@ export async function createApplicationAction(data: {
   role: string;
   appliedAt: string;
   status?: string;
+  // "YYYY-MM-DD"; empty means "use the status default".
+  followUpOn?: string;
 } & ApplicationDetails) {
   try {
     const session = await auth.api.getSession({ headers: await headers() });
@@ -42,6 +44,7 @@ export async function createApplicationAction(data: {
       role: data.role,
       appliedAt: new Date(data.appliedAt + "T00:00:00.000Z").toISOString(),
       status: data.status,
+      followUpOn: data.followUpOn ? toDateOnly(data.followUpOn).toISOString() : undefined,
       jobUrl: data.jobUrl,
       location: data.location,
       salary: data.salary,
@@ -59,6 +62,7 @@ export async function createApplicationAction(data: {
       role: parsed.data.role,
       appliedAt,
       status: parsed.data.status as ApplicationStatus,
+      followUpOn: parsed.data.followUpOn,
       jobUrl: parsed.data.jobUrl,
       location: parsed.data.location,
       salary: parsed.data.salary,
@@ -83,6 +87,8 @@ export async function updateApplicationAction(
     role?: string;
     appliedAt?: string;
     status?: string;
+    // "YYYY-MM-DD"; empty clears the follow-up.
+    followUpOn?: string;
   } & ApplicationDetails
 ) {
   try {
@@ -98,6 +104,9 @@ export async function updateApplicationAction(
       updateData.appliedAt = new Date(data.appliedAt + "T00:00:00.000Z").toISOString();
     }
     if (data.status !== undefined) updateData.status = data.status;
+    if (data.followUpOn !== undefined) {
+      updateData.followUpOn = data.followUpOn ? toDateOnly(data.followUpOn).toISOString() : null;
+    }
     for (const field of APPLICATION_DETAIL_FIELDS) {
       if (data[field] !== undefined) updateData[field] = data[field];
     }
@@ -113,7 +122,9 @@ export async function updateApplicationAction(
       role: string;
       appliedAt: Date;
       status: ApplicationStatus;
+      followUpOn: Date | null;
     }> & ApplicationDetails = {};
+    if (parsed.data.followUpOn !== undefined) repoUpdate.followUpOn = parsed.data.followUpOn;
     for (const field of APPLICATION_DETAIL_FIELDS) {
       if (parsed.data[field] !== undefined) repoUpdate[field] = parsed.data[field];
     }
@@ -158,6 +169,18 @@ export async function deleteApplicationAction(id: string) {
   }
 }
 
+// Form action for the dashboard Follow-ups list: clears the follow-up date.
+export async function completeFollowUpAction(id: string): Promise<void> {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session?.user?.id) {
+    return;
+  }
+
+  await updateApplication(session.user.id, id, { followUpOn: null });
+  revalidatePath("/dashboard");
+  revalidatePath("/applications");
+}
+
 export async function getApplicationsAction() {
   try {
     const session = await auth.api.getSession({ headers: await headers() });
@@ -180,6 +203,7 @@ export async function getApplicationsAction() {
       location: app.location ?? null,
       salary: app.salary ?? null,
       notes: app.notes ?? null,
+      followUpOn: app.followUpOn instanceof Date ? app.followUpOn.toISOString() : null,
     }));
     
     return { data: serialized };

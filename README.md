@@ -8,7 +8,8 @@ The project is also a learning environment for modern web development and struct
 
 - **Email/password authentication** — Signup, email verification, sign-in, password reset by email, sessions, and route guards.
 - **Applications tracker** — Create, edit, delete (with confirmation), search, and sort job applications, with optional job URL, location, salary, and notes.
-- **Dashboard** — Summary metrics and a 12-week application activity chart.
+- **Dashboard** — Summary metrics, a Follow-ups list of applications due for a nudge, and a 12-week application activity chart.
+- **Follow-up reminders** — Each application gets a follow-up date from its status (7 days after applying, 2 after an interview, and so on), and a daily email lists what's due. Turn it off from Profile or the email's link.
 - **Profile personal details** — View and edit your name, headline, location, website, and LinkedIn, with a read-only verified email; reachable from the account menu.
 - **Sticky top navigation** — Dashboard and Applications links, an account menu with Profile and sign-out, and a mobile menu.
 - **Responsive design** — Layouts designed for desktop and mobile, including keyboard, RTL, and reduced-motion support.
@@ -203,7 +204,8 @@ The current implementation includes:
 - A centered dark auth column with responsive form controls
 - A sticky top navigation bar with account and mobile menus
 - A profile summary and Personal details form, reached from the account menu
-- Dashboard metrics, status breakdown, and a 12-week activity chart
+- Dashboard metrics, status breakdown, a Follow-ups list, and a 12-week activity chart
+- A daily follow-up digest (Vercel Cron at 03:30 UTC → `/api/cron/follow-ups`, authorized by `CRON_SECRET`), with an opt-out in Profile and a signed `/unsubscribe` link
 - An applications grid with search, sorting, row editing, and a create/edit drawer
 - Keyboard focus, RTL, reduced-motion, and 200% zoom accommodations
 

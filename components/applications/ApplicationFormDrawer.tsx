@@ -14,6 +14,7 @@ export type ApplicationFormData = {
   role: string;
   appliedAt: string;
   status: "applied" | "screening" | "interview" | "offer" | "rejected" | "withdrawn";
+  followUpOn: string;
   jobUrl: string;
   location: string;
   salary: string;
@@ -32,6 +33,7 @@ const emptyForm: ApplicationFormData = {
   role: "",
   appliedAt: "",
   status: "applied",
+  followUpOn: "",
   jobUrl: "",
   location: "",
   salary: "",
@@ -157,6 +159,7 @@ export function ApplicationFormDrawer({
 
     setIsSubmitting(true);
     const details = {
+      followUpOn: formData.followUpOn,
       jobUrl: formData.jobUrl,
       location: formData.location,
       salary: formData.salary,
@@ -322,6 +325,24 @@ export function ApplicationFormDrawer({
                 {errors.status}
               </p>
             )}
+          </div>
+
+          <div className="form-field">
+            <label htmlFor="followUpOn">
+              Follow up on <span className="field-optional">(optional)</span>
+            </label>
+            <input
+              id="followUpOn"
+              type="date"
+              value={formData.followUpOn}
+              onChange={(e) => setFormData({ ...formData, followUpOn: e.target.value })}
+              aria-describedby="followUpOn-hint"
+            />
+            <p id="followUpOn-hint" className="field-hint">
+              {mode === "create"
+                ? "Leave empty to set it from the status, like 7 days after applying."
+                : "Changing the status resets this date unless you change it too. Clear it when no follow-up is needed."}
+            </p>
           </div>
 
           {detailFields.map((field) => (

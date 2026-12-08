@@ -41,5 +41,6 @@ export function serializeApplication(doc: Record<string, unknown>) {
     location: (doc.location as string | null | undefined) ?? null,
     salary: (doc.salary as string | null | undefined) ?? null,
     notes: (doc.notes as string | null | undefined) ?? null,
+    followUpOn: doc.followUpOn ? serializeDate(doc.followUpOn) : null,
   };
 }

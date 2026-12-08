@@ -13,6 +13,16 @@ export type Application = {
   appliedAt: string;
   status: ApplicationStatus;
   statusChangedAt: string;
+  followUpOn?: string | null;
+};
+
+export type DueFollowUp = {
+  id: string;
+  company: string;
+  role: string;
+  status: ApplicationStatus;
+  followUpOn: string;
+  daysOverdue: number;
 };
 
 export type ApplicationSummary = {
@@ -40,6 +50,82 @@ const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
 const STALE_AFTER_DAYS = 14;
 const TREND_WEEKS = 12;
+
+// PRD-013: days until the next follow-up once an application reaches a status.
+// null means a closed application needs no follow-up.
+export const FOLLOW_UP_OFFSET_DAYS: Record<ApplicationStatus, number | null> = {
+  applied: 7,
+  screening: 5,
+  interview: 2,
+  offer: 3,
+  rejected: null,
+  withdrawn: null,
+};
+
+export function startOfUtcDay(date: Date): Date {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+}
+
+export function defaultFollowUpOn(status: ApplicationStatus, from: Date): Date | null {
+  const offset = FOLLOW_UP_OFFSET_DAYS[status];
+  return offset === null ? null : new Date(startOfUtcDay(from).getTime() + offset * DAY_MS);
+}
+
+/**
+ * The follow-up date to store after an update, or undefined to leave it as is.
+ * A date the user changed wins; otherwise a status change resets it to the default.
+ */
+export function nextFollowUpOn({
+  previousStatus,
+  status,
+  previous,
+  requested,
+  now,
+}: {
+  previousStatus: ApplicationStatus;
+  status?: ApplicationStatus;
+  previous: Date | null;
+  requested?: Date | null;
+  now: Date;
+}): Date | null | undefined {
+  if (requested !== undefined && (requested?.getTime() ?? null) !== (previous?.getTime() ?? null)) {
+    return requested;
+  }
+
+  if (status !== undefined && status !== previousStatus) {
+    return defaultFollowUpOn(status, now);
+  }
+
+  return undefined;
+}
+
+export function getDueFollowUps(applications: Application[], now: Date = new Date()): DueFollowUp[] {
+  const today = startOfUtcDay(now).getTime();
+
+  return applications
+    .flatMap((application) => {
+      if (!application.followUpOn || FOLLOW_UP_OFFSET_DAYS[application.status] === null) {
+        return [];
+      }
+
+      const followUpOn = new Date(application.followUpOn).getTime();
+      if (followUpOn > today) {
+        return [];
+      }
+
+      return [
+        {
+          id: application.id,
+          company: application.company,
+          role: application.role,
+          status: application.status,
+          followUpOn: application.followUpOn,
+          daysOverdue: Math.round((today - followUpOn) / DAY_MS),
+        },
+      ];
+    })
+    .toSorted((a, b) => b.daysOverdue - a.daysOverdue || a.company.localeCompare(b.company));
+}
 
 const weekLabelFormat = new Intl.DateTimeFormat("en-US", {
   month: "short",

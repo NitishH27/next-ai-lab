@@ -73,6 +73,8 @@ export type DbApplication = {
   location?: string | null;
   salary?: string | null;
   notes?: string | null;
+  // PRD-013 follow-up date at UTC midnight; absent on documents created before PRD-013.
+  followUpOn?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 };

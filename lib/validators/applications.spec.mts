@@ -139,3 +139,13 @@ test("application details reject overlong values", () => {
     true,
   );
 });
+
+test("follow-up date is optional, accepts null to clear, and rejects invalid dates", () => {
+  assert.equal(createApplicationSchema.parse(baseApplication).followUpOn, undefined);
+  assert.equal(updateApplicationSchema.parse({ followUpOn: null }).followUpOn, null);
+  assert.deepEqual(
+    updateApplicationSchema.parse({ followUpOn: "2027-01-05T00:00:00.000Z" }).followUpOn,
+    new Date("2027-01-05T00:00:00.000Z"),
+  );
+  assert.equal(updateApplicationSchema.safeParse({ followUpOn: "soon" }).success, false);
+});

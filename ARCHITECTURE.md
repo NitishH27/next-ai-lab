@@ -12,12 +12,14 @@ next-ai-lab/
 │   │   └── profile/     # Profile page, loading/error states, and Server Action
 │   ├── api/
 │   │   ├── applications/ # GET/POST list and create; [id] PATCH/DELETE
-│   │   └── auth/[...all]/ # Better Auth endpoints
+│   │   ├── auth/[...all]/ # Better Auth endpoints
+│   │   └── cron/follow-ups/ # Daily follow-up digest, called by Vercel Cron (vercel.json)
 │   ├── page.tsx         # Routes / to login or dashboard
 │   ├── login/page.tsx   # Login route
 │   ├── signup/page.tsx  # Signup route
 │   ├── forgot-password/ # Request a password reset email
 │   ├── reset-password/  # Set a new password from the emailed token
+│   ├── unsubscribe/     # Signed-link opt-out from follow-up emails (no session needed)
 │   ├── layout.tsx       # Root HTML shell and shared layout
 │   ├── globals.css      # Global styles
 │   └── favicon.ico      # Application icon
@@ -53,6 +55,7 @@ next-ai-lab/
 - As the app grows, group reusable UI in `components/`, shared helpers in `lib/`, and shared TypeScript definitions in `types/`. Create these folders only when there is code to put in them.
 - Keep reusable authentication UI in `components/auth/` and server session access in `lib/auth/`. Sessions are managed by Better Auth, and route protection stays server-side.
 - Keep transactional email content in `lib/auth/email-templates.ts` and the Resend transport in `lib/auth/email.ts`. The template module is pure and owns the shared table layout, email-only palette, escaping, safe-URL validation, and the verification, welcome, and sign-in-alert bodies. The transport reads `RESEND_API_KEY`, `EMAIL_FROM`, and `EMAIL_REPLY_TO`, sends one raw `fetch` request with a 10-second timeout, and never exposes the key. Better Auth triggers the welcome from `emailVerification.afterEmailVerification` and the alert from `databaseHooks.session.create.after` only when the user already has more than one active session. There is deliberately no welcome ledger, outbox, retry queue, or delivery webhook: verification is once-per-account and welcome/alert delivery is best effort. The password reset email is sent from `emailAndPassword.sendResetPassword` without awaiting it, so known and unknown emails respond in the same time; reset tokens last one hour and a reset revokes every session.
+- Follow-up reminders (PRD-013): `followUpOn` rules live as pure helpers in `lib/applications.ts` (`FOLLOW_UP_OFFSET_DAYS`, `defaultFollowUpOn`, `nextFollowUpOn`, `getDueFollowUps`) and the repository applies them. A date the user changes wins; otherwise a status change resets it. The daily digest logic is `lib/follow-up-digest.ts`, written with injected dependencies so it can be tested; `app/api/cron/follow-ups/route.ts` only checks `CRON_SECRET` and wires in the repositories. The opt-out (`followUpEmails`) and the once-per-UTC-day claim (`followUpDigestSentOn`) live on the user's `profiles` document. The claim is an upsert guarded by the unique `userId` index, so a rerun never sends twice. Digests go out through Resend's batch endpoint (`sendEmailBatch`), capped at 80 a day. Unsubscribe links are HMAC-signed with `BETTER_AUTH_SECRET` for that one purpose (`lib/follow-up-token.ts`).
 - Application detail fields (`jobUrl`, `location`, `salary`, `notes`) are listed once in `APPLICATION_DETAIL_FIELDS` in `lib/validators/applications.ts`; the validator, repository, and Server Actions loop over that list. They are optional and unindexed, so they need no migration, and older documents read them as `null`.
 - Put every signed-in page under the `app/(workspace)/` route group so it inherits the shared server session guard and `WorkspaceShell`. Keep `/login`, `/signup`, and the root `/` redirect outside the group because they are full-screen pre-authentication screens.
 - Keep the workspace frame in `components/layout/WorkspaceShell.tsx`; it owns the sticky top navigation, account and mobile disclosures, page header, skip link, and `<main id="workspace-content">` region. Pages under the group render only their content. Keep disclosure state in the shell and return focus to the trigger when Escape closes a panel.

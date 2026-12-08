@@ -8,6 +8,7 @@ import {
 
 export {
   escapeHtml,
+  followUpDigestEmailContent,
   formatSignInTime,
   getFirstName,
   passwordResetEmailContent,
@@ -70,11 +71,11 @@ function getResendConfig(): ResendConfig | null {
   return { apiKey, from, replyTo };
 }
 
-async function postEmail(
-  config: ResendConfig,
-  to: string,
-  content: EmailContent,
-): Promise<void> {
+function toPayload(config: ResendConfig, to: string, content: EmailContent): Record<string, string> {
+  if (!isSafeHeaderValue(to)) {
+    throw new Error("Recipient email must not contain CR or LF characters.");
+  }
+
   const payload: Record<string, string> = {
     from: config.from,
     to,
@@ -87,17 +88,17 @@ async function postEmail(
     payload.reply_to = config.replyTo;
   }
 
-  if (!isSafeHeaderValue(to)) {
-    throw new Error("Recipient email must not contain CR or LF characters.");
-  }
+  return payload;
+}
 
-  const response = await fetch(RESEND_ENDPOINT, {
+async function postToResend(config: ResendConfig, endpoint: string, body: unknown): Promise<void> {
+  const response = await fetch(endpoint, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${config.apiKey}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify(payload),
+    body: JSON.stringify(body),
     signal: AbortSignal.timeout(10_000),
   });
 
@@ -105,6 +106,44 @@ async function postEmail(
     const detail = (await response.text().catch(() => "")).slice(0, MAX_ERROR_DETAIL);
     throw new ResendDeliveryError(response.status, detail);
   }
+}
+
+async function postEmail(
+  config: ResendConfig,
+  to: string,
+  content: EmailContent,
+): Promise<void> {
+  await postToResend(config, RESEND_ENDPOINT, toPayload(config, to, content));
+}
+
+const RESEND_BATCH_ENDPOINT = "https://api.resend.com/emails/batch";
+const RESEND_BATCH_LIMIT = 100;
+
+/**
+ * Sends many messages through Resend's batch endpoint, up to 100 per request,
+ * so a daily digest run stays inside the free tier's request rate.
+ * Returns false without sending when RESEND_API_KEY is not set.
+ */
+export async function sendEmailBatch(
+  messages: { to: string; content: EmailContent }[],
+): Promise<boolean> {
+  const config = getResendConfig();
+
+  if (!config) {
+    console.info(`[email] ${messages.length} batched email(s) were not sent (no RESEND_API_KEY).`);
+    return false;
+  }
+
+  for (let start = 0; start < messages.length; start += RESEND_BATCH_LIMIT) {
+    const chunk = messages.slice(start, start + RESEND_BATCH_LIMIT);
+    await postToResend(
+      config,
+      RESEND_BATCH_ENDPOINT,
+      chunk.map((message) => toPayload(config, message.to, message.content)),
+    );
+  }
+
+  return true;
 }
 
 /**

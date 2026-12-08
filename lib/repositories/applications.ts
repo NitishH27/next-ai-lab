@@ -2,7 +2,12 @@ import 'server-only';
 
 import { ObjectId } from 'mongodb';
 import { getApplicationsCollection } from '@/lib/db/collections';
-import { ApplicationStatus } from '@/lib/applications';
+import {
+  ApplicationStatus,
+  defaultFollowUpOn,
+  nextFollowUpOn,
+  startOfUtcDay,
+} from '@/lib/applications';
 import {
   APPLICATION_DETAIL_FIELDS,
   assertAppliedAtNotFuture,
@@ -33,7 +38,13 @@ export async function listApplications(userId: string) {
 
 export async function createApplication(
   userId: string,
-  data: { company: string; role: string; appliedAt: Date; status?: ApplicationStatus } & ApplicationDetails,
+  data: {
+    company: string;
+    role: string;
+    appliedAt: Date;
+    status?: ApplicationStatus;
+    followUpOn?: Date | null;
+  } & ApplicationDetails,
 ) {
   const collection = await getApplicationsCollection();
   const uid = toObjectId(userId);
@@ -55,6 +66,9 @@ export async function createApplication(
     location: data.location ?? null,
     salary: data.salary ?? null,
     notes: data.notes ?? null,
+    followUpOn: data.followUpOn
+      ? startOfUtcDay(data.followUpOn)
+      : defaultFollowUpOn(status, appliedAt),
     createdAt: now,
     updatedAt: now,
   });
@@ -66,7 +80,13 @@ export async function createApplication(
 export async function updateApplication(
   userId: string,
   id: string,
-  updates: Partial<{ company: string; role: string; appliedAt: Date; status: ApplicationStatus }> &
+  updates: Partial<{
+    company: string;
+    role: string;
+    appliedAt: Date;
+    status: ApplicationStatus;
+    followUpOn: Date | null;
+  }> &
     ApplicationDetails,
 ) {
   const collection = await getApplicationsCollection();
@@ -93,6 +113,14 @@ export async function updateApplication(
     set.status = updates.status;
     set.statusChangedAt = now;
   }
+  const followUpOn = nextFollowUpOn({
+    previousStatus: existing.status,
+    status: updates.status,
+    previous: existing.followUpOn ?? null,
+    requested: updates.followUpOn && startOfUtcDay(updates.followUpOn),
+    now,
+  });
+  if (followUpOn !== undefined) set.followUpOn = followUpOn;
 
   const updateDoc: { $set: Record<string, unknown> } = { $set: set };
 
@@ -109,4 +137,14 @@ export async function deleteApplication(userId: string, id: string) {
 
   const result = await collection.deleteOne({ _id: oid, userId: uid });
   return result.deletedCount === 1;
+}
+
+// Cron-only (PRD-013 digest): every user's due follow-ups, oldest first per user.
+// shortcut: unindexed scan on followUpOn; add a { followUpOn: 1 } index migration past ~50k applications.
+export async function listDueFollowUpsForAllUsers(today: Date) {
+  const collection = await getApplicationsCollection();
+  return collection
+    .find({ followUpOn: { $ne: null, $lte: today }, status: { $nin: ['rejected', 'withdrawn'] } })
+    .sort({ userId: 1, followUpOn: 1 })
+    .toArray();
 }

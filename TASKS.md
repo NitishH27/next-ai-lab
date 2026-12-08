@@ -11,6 +11,9 @@ Use this file as the implementation backlog for requirements in `PRD.md`. Codex 
 - **PRD-007.0 — Grill and lock the profile requirement:** Interview the owner on the profile, resume, and job-preferences scope; resolve open questions in PRD-007, PRD-007.1, and PRD-009; then update the chosen requirement and split or merge the implementation tasks before coding starts.
 - **PRD-007.1 — Profile section CRUD:** Extend `/profile` with the professional details and job preferences forms, local tag/entry removal, and a confirmed full profile reset. Reuse PRD-007's `profiles` model, validators, repository, and unique `userId` index; omit resume storage and account security. Add tests and docs, then run `npm test`, `npm run lint`, and `npm run build`.
 
+- **PRD-014.0 — Validate a free AI option, then grill paste-to-fill:** Check assumption A2 in `docs/requirements/requirements-jobflowai.md`: compare 2–3 zero-cost AI options on quota, latency, extraction quality on 10 real postings, and data-use terms; record the choice in PRD-014. Only then grill the remaining open questions.
+- **PRD-015.0 — Grill tailoring assist:** After PRD-014 ships, validate A4 (users keep a plain-text resume), decide drawer tab vs. application detail page, and confirm the grounding-rule fixtures.
+
 ## Ready for Code
 
 <!-- Move tasks here when their grilling resolves; they are specified but not yet being implemented. -->
@@ -21,6 +24,8 @@ Use this file as the implementation backlog for requirements in `PRD.md`. Codex 
 
 ## Done
 
+- **PRD-013.1 — Follow-up reminders:** Added `followUpOn` (status-offset defaults, user date wins, closing clears) through validators, repository, serializer, actions, and API; a dashboard Follow-ups panel with Done; a drawer date field; the `/applications?edit=<id>` deep link; the daily digest (`lib/follow-up-digest.ts`, `app/api/cron/follow-ups`, `vercel.json`, Resend batch send, once-per-day claim on `profiles`, 80/day cap); the profile Email reminders setting; and the signed `/unsubscribe` page. Tests: offsets, reset rules, due ordering, token, digest job, claim, opt-out, template, batch transport, and validator. `npm test` (108), `npm run lint` (0 errors), and `npm run build` pass.
+- **PRD-013.0 — Grill and lock follow-up reminders:** Resolved with defaults when development started: no back-fill, digest at 03:30 UTC, mark-done clears, no separate snooze. Recorded in PRD-013.
 - **PRD-012.3 — Application tests and docs:** Added validator tests for trimming, null-on-empty, clearing with `null`, http/https-only job URLs (rejecting `javascript:`, `ftp:`, bare hosts, relative paths), and length limits. Updated `README.md`, `ARCHITECTURE.md`, `SYSTEM_DESIGN.md`, and `detailedInfo.md`. No serialization spec: `lib/utils/serialization.ts` imports `server-only`, which `node --test` cannot load, so PRD-004.11's serialization gap remains.
 - **PRD-012.2 — Drawer fields, delete, and Location column:** The drawer has optional Job URL, Location, Salary, and Notes (textarea) fields and, in edit mode, a `Delete application` action that swaps to an inline confirmation with a filled danger Delete. The grid has a `Location` column (searchable) and a six-bar loading skeleton.
 - **PRD-012.1 — Application detail fields data layer:** `APPLICATION_DETAIL_FIELDS` and the detail schemas in `lib/validators/applications.ts` reuse the profile validator's `optionalText` and `parseHttpUrl`; the repository, serializer, Server Actions, and `POST /api/applications` carry the fields; `deleteApplicationAction` reuses the owner-scoped `deleteApplication`. No migration.

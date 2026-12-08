@@ -973,3 +973,73 @@ None blocking implementation. These are intentionally deferred and have a named 
   - `npm test`, `npm run lint`, and `npm run build` pass.
 - **Out of scope:** Contact fields, tags, status history, attachments, and bulk delete.
 - **Open questions:** None.
+
+### PRD-013 — Follow-up Reminders
+
+- **Status:** Complete
+- **Decisions (2026-12-08):** No back-fill: existing applications get a follow-up date on their next status change or when the user sets one, so day one doesn't bring a flood of overdue emails. The digest runs at 03:30 UTC (09:00 IST) through Vercel Cron, authenticated with `CRON_SECRET`. Mark done clears the date; snoozing is done by editing the date (no separate snooze button). The opt-out and the once-a-day claim live on the user's `profiles` document, using the existing unique `userId` index, with no new collection or migration. The digest sends through Resend's batch endpoint in one request, capped at 80 recipients a day to leave free-tier quota for auth emails. The unsubscribe link opens a confirm button rather than turning emails off on page load, because mail scanners open links.
+- **Analysis:** `docs/requirements/requirements-jobflowai.md` (J1, C2, C3, A5).
+- **Problem and users:** Job hunters send many applications that go quiet. Today the only signal is the dashboard's stale count (14 days without a status change), which the user must go and look at, and which doesn't say *which* applications need action or *when*. Follow-ups are missed, or the user keeps a separate list.
+- **Requirements:**
+  - **Next-action date:** Each application can have an optional `followUpOn` date (date only, any date including past). The user can set, change, or clear it in the drawer.
+  - **Smart default:** On create and on every status change, `followUpOn` defaults to a status-based offset unless the user set it explicitly in the same save: applied 7 days, screening 5 days, interview 2 days, offer 3 days; rejected and withdrawn clear it. The offsets live in one shared constant and are tested.
+  - **Due list:** The dashboard shows a "Follow-ups" list of applications whose `followUpOn` is today or earlier, overdue first, then oldest date first. Each row shows company, role, status, and how many days overdue, and opens that application's drawer. Show an empty state when nothing is due. The list reuses the existing summary data path; it does not change PRD-002 counts or formulas.
+  - **Done action:** From the drawer the user can mark a follow-up done, which clears `followUpOn` (or snoozes it by the status offset).
+  - **Daily digest:** Once a day, each user with at least one due follow-up and reminders enabled receives one email listing up to 10 due applications (and "and N more") with a link to the dashboard. Users with nothing due get no email. The email uses the PRD-010 shell and safety rules.
+  - **Opt-out:** The profile has a "Follow-up reminder emails" on/off setting, on by default for new and existing users. Every digest has a one-click link that turns it off without signing in (signed, single-purpose token).
+  - **Limits:** The daily job must be idempotent per user per UTC day (rerunning sends no duplicates), stay within the email provider's free daily quota (C3) by logging and skipping, not failing, when the quota is reached, and never expose one user's data to another.
+- **Acceptance criteria:**
+  - Creating an application with status `applied` and no follow-up date sets `followUpOn` to applied date + 7 days; changing status to `interview` resets it to today + 2 unless the user set a date in that save; `rejected` clears it.
+  - An application whose `followUpOn` is in the past appears in the dashboard Follow-ups list with the correct days-overdue count; marking it done removes it.
+  - Running the daily job twice on the same day sends each eligible user exactly one digest; users with nothing due or reminders off get none.
+  - The unsubscribe link turns reminders off without a session and cannot change anything else.
+  - `npm test`, `npm run lint`, and `npm run build` pass, with tests for the offset rules, due-list ordering, and digest eligibility.
+- **Out of scope:** Real-time or push notifications, SMS, calendar sync, per-application reminder times, custom offsets per user (v1 uses fixed offsets), and contacts.
+- **Open questions:** None. Resolved in the decisions above.
+
+### PRD-014 — Paste-to-Fill Job Capture
+
+- **Status:** Proposed
+- **Analysis:** `docs/requirements/requirements-jobflowai.md` (J2, C1, C5, C6, A2, A3).
+- **Problem and users:** Logging an application means retyping company, role, location, salary, and link from the posting. Under time pressure users skip logging, which makes the tracker incomplete and every later feature less useful. The posting text itself is also lost, so nothing can be done with it later (PRD-015).
+- **Dependency gate:** Do not move this to Ready for Code until assumption **A2** is validated: a zero-cost AI option with enough daily quota, acceptable latency, good extraction on at least 8 of 10 real postings, and data terms that do not train on user content. Record the choice in this section.
+- **Requirements:**
+  - **Posting text:** Applications gain an optional `description` (the pasted posting text, up to 20,000 characters, trimmed; empty is stored as `null`), visible and editable in the drawer.
+  - **Paste-to-fill:** In the create drawer the user can paste posting text and choose "Fill from posting". The system extracts company, role, location, salary, and job URL when present, fills only empty fields, and keeps the pasted text as `description`. Nothing is saved until the user submits the form as usual.
+  - **Honesty:** Extracted values are suggestions. Fields the system could not find stay empty; it must never invent a company, role, or salary. Filled fields are visibly marked until the user edits or saves them.
+  - **Shared AI rules (apply to PRD-015 too):**
+    - **Consent:** Before the first AI use, the user sees what is sent (posting or resume text), to whom, and why, and must opt in. Consent is stored on the profile and can be withdrawn.
+    - **Caps:** Each user has a daily AI action cap (initially 20) and the app has a global daily cap below the provider's free quota. Hitting a cap shows a clear message and leaves manual entry working.
+    - **Fallback:** Timeouts (10 seconds), errors, or caps never block saving an application or lose typed or pasted text.
+    - **Boundary:** All AI calls happen on the server behind one internal module, so the provider can be swapped without UI changes. No API key reaches the client.
+    - **Privacy:** Do not log posting or resume text. Do not store AI responses beyond the filled fields and drafts the user keeps.
+- **Acceptance criteria:**
+  - Pasting a typical posting and choosing "Fill from posting" fills the empty fields that appear in the text and leaves others empty; values the user already typed are not overwritten.
+  - With AI unavailable (no key, timeout, or cap reached) the user sees a short message and can still complete and save the application by hand.
+  - A user who has not consented cannot trigger an AI call; withdrawing consent stops further calls.
+  - The posting text is saved with the application and shown in the drawer on edit.
+  - Tests cover the "fill only empty fields" merge, the cap counters, consent gating, and the no-invention rule on fixture postings. `npm test`, `npm run lint`, and `npm run build` pass.
+- **Out of scope:** Fetching a posting from a URL, browser extensions, bulk import, and paid AI providers (C1).
+- **Open questions:** Which free AI option passes A2? Should the user be able to paste a posting into an existing application (edit mode) as well as create mode?
+
+### PRD-015 — Tailoring Assist: Match, Cover Letter, and Bullets
+
+- **Status:** Proposed
+- **Analysis:** `docs/requirements/requirements-jobflowai.md` (J3, C1, C5, C6, A2, A4).
+- **Dependencies:** PRD-014 (stored posting text and the shared AI rules) and validated A2.
+- **Problem and users:** Tailoring the resume and cover letter to each posting is the slowest part of applying, so users either spend about an hour per application or send generic material. JobFlowAI has neither the user's resume nor (until PRD-014) the posting.
+- **Requirements:**
+  - **Base resume:** The profile gains a "Base resume" plain-text field (up to 20,000 characters) that the user pastes once and edits any time. It is owner-only and never shared.
+  - **Match summary:** For an application with a posting and a base resume, the user can request a match summary: the posting's key requirements, each marked "covered" (with the resume line that supports it) or "not found in your resume". No numeric score.
+  - **Drafts:** The user can request a cover letter draft and up to 5 tailored resume bullet suggestions for that application.
+  - **Grounding rule:** Drafts may only rephrase and select facts present in the base resume; they must not invent employers, titles, dates, degrees, metrics, or skills. Requirements the resume doesn't cover are listed for the user, not filled in. This rule is tested against fixtures where the posting asks for a skill the resume lacks.
+  - **Editing and saving:** Drafts open in an editable text area with Copy, Regenerate, and Save. Saving keeps the latest draft per type with the application; regenerating never overwrites a saved draft until the user saves again.
+  - **AI rules:** Consent, caps, fallback, boundary, and privacy from PRD-014 apply. Each match, cover letter, or bullets request counts as one action.
+- **Acceptance criteria:**
+  - With a base resume and a posting, the match summary lists requirements as covered (with a quoted resume line) or not found; no requirement is marked covered without a supporting quote.
+  - For a fixture posting that requires a skill missing from the fixture resume, neither the cover letter nor the bullets claim that skill, and the skill appears in "not found".
+  - A saved draft reappears when the drawer is reopened; Regenerate without Save leaves the saved version unchanged.
+  - Without a base resume or posting, the actions are disabled and explain what's missing.
+  - `npm test`, `npm run lint`, and `npm run build` pass.
+- **Out of scope:** Generating or exporting resume files (PDF/DOCX), resume file upload and parsing (PRD-007 phase), interview prep, multiple base resumes, sending applications, and numeric match scores.
+- **Open questions:** Where should tailoring live: a tab in the drawer or a dedicated application detail page (the drawer is 28rem wide)? Does A4 hold (do users keep a plain-text resume)?

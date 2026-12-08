@@ -456,6 +456,13 @@
   font-weight: 400;
 }
 
+.field-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-caption);
+  line-height: 1.45;
+}
+
 .drawer-delete {
   justify-self: start;
 }

@@ -2,6 +2,10 @@ import { ObjectId } from 'mongodb';
 import type { ProfileValues } from '../profile.ts';
 
 export type StoredProfile = ProfileValues & {
+  // PRD-013: absent means reminder emails are on.
+  followUpEmails?: boolean;
+  // PRD-013: UTC day ("YYYY-MM-DD") of the last follow-up digest.
+  followUpDigestSentOn?: string;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -9,7 +13,7 @@ export type StoredProfile = ProfileValues & {
 export type ProfileCollection = {
   findOne(filter: { userId: ObjectId }): Promise<Record<string, unknown> | null>;
   updateOne(
-    filter: { userId: ObjectId },
+    filter: { userId: ObjectId; [field: string]: unknown },
     update: {
       $set: Record<string, unknown>;
       $setOnInsert: Record<string, unknown>;
@@ -68,4 +72,70 @@ export async function upsertProfile(
   }
 
   return null;
+}
+
+// Inserted only when a reminder write creates the profile, so the document
+// still matches the PRD-009 shape that reads expect.
+const EMPTY_PROFILE_VALUES: ProfileValues = {
+  headline: null,
+  location: null,
+  websiteUrl: null,
+  linkedinUrl: null,
+};
+
+export async function setFollowUpEmails(
+  collection: ProfileCollection,
+  userId: string,
+  enabled: boolean,
+  now = new Date(),
+): Promise<boolean> {
+  const uid = toObjectId(userId);
+  if (!uid) return false;
+
+  const update = {
+    $set: { followUpEmails: enabled, updatedAt: now },
+    $setOnInsert: { userId: uid, createdAt: now, ...EMPTY_PROFILE_VALUES },
+  };
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      await collection.updateOne({ userId: uid }, update, { upsert: true });
+      return true;
+    } catch (error) {
+      if (attempt === 0 && isDuplicateKey(error)) continue;
+      throw error;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Records that today's follow-up digest is going out. Returns false when it was
+ * already claimed for `day`: the filter misses, the upsert collides with the
+ * unique userId index, and that duplicate key means "already sent".
+ */
+export async function claimFollowUpDigest(
+  collection: ProfileCollection,
+  userId: string,
+  day: string,
+  now = new Date(),
+): Promise<boolean> {
+  const uid = toObjectId(userId);
+  if (!uid) return false;
+
+  try {
+    await collection.updateOne(
+      { userId: uid, followUpDigestSentOn: { $ne: day } },
+      {
+        $set: { followUpDigestSentOn: day, updatedAt: now },
+        $setOnInsert: { userId: uid, createdAt: now, ...EMPTY_PROFILE_VALUES },
+      },
+      { upsert: true },
+    );
+    return true;
+  } catch (error) {
+    if (isDuplicateKey(error)) return false;
+    throw error;
+  }
 }

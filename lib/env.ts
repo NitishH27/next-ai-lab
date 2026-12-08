@@ -12,6 +12,7 @@ let cachedEnv: {
   RESEND_API_KEY?: string;
   EMAIL_FROM?: string;
   EMAIL_REPLY_TO?: string;
+  CRON_SECRET?: string;
   NODE_ENV: string;
 } | null = null;
 
@@ -76,6 +77,7 @@ function getEnv() {
     RESEND_API_KEY: process.env.RESEND_API_KEY?.trim() || undefined,
     EMAIL_FROM: process.env.EMAIL_FROM?.trim() || undefined,
     EMAIL_REPLY_TO: process.env.EMAIL_REPLY_TO?.trim() || undefined,
+    CRON_SECRET: process.env.CRON_SECRET?.trim() || undefined,
     NODE_ENV: process.env.NODE_ENV || 'development',
   };
 

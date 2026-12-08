@@ -226,6 +226,12 @@ Primary navigation lives in a sticky top navigation bar. There is no sidebar, co
 - The tooltip uses `surface-raised`, a 1px `border`, a 12px radius, `--shadow-overlay`, and 12px text. Disable mount animation. The chart has no click behavior.
 - When the window has no data, keep the panel height and show `No activity in the last 12 weeks.` without a dashed empty box.
 
+### Dashboard follow-ups
+
+- The Follow-ups panel sits between the summary strip and the chart and matches the chart panel: `surface`, a 1px `border`, a 12px radius, 20px padding, a 14px/600 title, and a 12px `text-muted` count.
+- Rows are separated by 1px `border` hairlines. Each row shows the company (14px/500) over the role (13px `text-muted`) as one link to the application's drawer, then a 13px tabular due label (`text-muted` for "Due today", `warning` when overdue), then a 44px secondary `Done` button with a 16px `check` icon and 2px less padding on the icon side. Below a 32rem container width, the link takes the full row.
+- The empty state is plain 14px `text-muted` text inside the panel. The Profile page has an Email reminders card that matches the other profile cards, with one secondary on/off button.
+
 ### Applications grid and drawer
 
 - The applications grid is one `surface` panel with a 1px `border`, a 12px radius, and no shadow. The toolbar sits above the panel with a 12px gap.
