@@ -6,8 +6,8 @@ The project is also a learning environment for modern web development and struct
 
 ## Features
 
-- **Email/password authentication** — Signup, email verification, sign-in, sessions, and route guards.
-- **Applications tracker** — Create, edit, delete, search, and sort job applications.
+- **Email/password authentication** — Signup, email verification, sign-in, password reset by email, sessions, and route guards.
+- **Applications tracker** — Create, edit, delete (with confirmation), search, and sort job applications, with optional job URL, location, salary, and notes.
 - **Dashboard** — Summary metrics and a 12-week application activity chart.
 - **Profile personal details** — View and edit your name, headline, location, website, and LinkedIn, with a read-only verified email; reachable from the account menu.
 - **Sticky top navigation** — Dashboard and Applications links, an account menu with Profile and sign-out, and a mobile menu.
@@ -195,7 +195,7 @@ JobFlowAI follows a documentation-first workflow for AI-assisted development.
 
 The current implementation includes:
 
-- Better Auth email/password signup, verification, sign-in, and sign-out
+- Better Auth email/password signup, verification, sign-in, sign-out, and password reset (`/forgot-password` → email → `/reset-password`, one-hour link, signs out every device)
 - Branded verification, welcome, and new sign-in alert emails through Resend
 - MongoDB-backed users, sessions, and applications
 - Server-side workspace guards and signed-in route protection

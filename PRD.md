@@ -184,7 +184,7 @@ For each feature, add a section with:
 
 ### PRD-004 — Backend Foundation: Real Accounts and Application Persistence
 
-- **Status:** Ready for Code
+- **Status:** In progress (PRD-004.0–004.9 done; rate limiting PRD-004.10 and auth/application integration tests PRD-004.11 remain — see `TASKS.md`)
 - **Problem and users:** JobFlow currently accepts any well-formed email and password, stores only a tab-scoped browser marker, and shows the same hardcoded sample applications to every user. Signed-in job seekers therefore have no real account, their session ends when the tab closes, and their application data neither exists on a server nor stays private. The project needs a server-side source of truth before the application tracker or any multi-user feature can be built.
 - **Compatibility note:** This requirement replaces PRD-001's `sessionStorage` mock session with real server-side authentication and replaces PRD-002's shared sample records with per-user persisted records. PRD-002's six statuses, counting formulas, stale rule, response-rate formula, and chart behavior remain unchanged. PRD-003's shell gains a signed-in account area and sign-out control.
 - **Database decision:** A cluster-based MongoDB Atlas deployment is the required database for this project. Use a standard Atlas replica-set cluster through its `mongodb+srv://` connection string in `ap-south-1`, deployed to be close to Vercel functions in `bom1`; do not substitute a local-only database, a non-cluster deployment, PostgreSQL, or SQLite.
@@ -243,7 +243,7 @@ For each feature, add a section with:
 
 ### PRD-005 — Database Setup, Collections, and Schema
 
-- **Status:** Ready for Code
+- **Status:** Complete (implemented through PRD-005.0, PRD-004.1–004.2, and PRD-009's `profiles` index)
 - **Relationship to PRD-004:** PRD-004 mandates MongoDB Atlas and defines authentication and API behavior. This requirement is the database companion: it fixes the environment layout, the collection count, the field-level schema, the index set, and the operating decisions so implementation has one reference. It adds no product behavior beyond PRD-004. Where a database detail conflicts, this document wins. PRD-007 and PRD-009 amend the inventory with `profiles` as the sixth domain collection and its unique `userId` index; those amendments are folded in below. The tracker UI previously referenced as PRD-005 is renumbered PRD-006.
 - **Implementation ownership:** This requirement adds no separate code tasks. PRD-004.1 and PRD-004.2 own the database foundation and migrations; PRD-009 extends them with the follow-up `profiles_userId_unique` index, the explicit collection names, and the future-date rejection.
 - **Decisions locked in (from grilling):**
@@ -565,7 +565,7 @@ None blocking implementation. These are intentionally deferred and have a named 
 
 ### PRD-006 — Application Tracker (Add, Edit, Manage Applications)
 
-- **Status:** Proposed
+- **Status:** Complete (UI has no delete action, as specified; a `DELETE` API route exists from PRD-004.8)
 - **Problem and users:** Signed-in users can now authenticate and see an empty dashboard (PRD-004), but they have no way to add, view, edit, or update the status of their job applications. They need a dedicated tracker to record applications with company, role, applied date, and status so the dashboard widgets and trend chart reflect their real data.
 - **Compatibility note:** This builds on PRD-004 (real accounts, per-user persistence) and PRD-005 (schema/indexes). PRD-002's six statuses, counting formulas, stale rule, response-rate formula, and chart behavior remain unchanged. PRD-003's shared workspace shell will host this page. The dashboard must continue to read from the same per-user records and no longer show sample data (already specified in PRD-004). Existing `summarizeApplications()` and `getWeeklyApplicationCounts()` must remain unchanged.
 - **Requirements:**
@@ -936,3 +936,40 @@ None blocking implementation. These are intentionally deferred and have a named 
 - **Deliberate defaults:** Three emails only; local TypeScript templates; one shared table layout; Resend through the existing fetch call; a light reading card inside an Ink Navy header/footer band; an email-only palette; the system font stack; a text wordmark with an accent dot; a 600px card; 16px body text; a 44px seafoam CTA; no images, web fonts, React Email, hosted templates, tracking, or UTM parameters; welcome on verification completion; sign-in alert only after the first active session; no delivery ledger, outbox, retry queue, or bounce webhook; no IP or location in the alert; no primary CTA in the alert; static subjects; `EMAIL_REPLY_TO` required in production; best-effort welcome and alert delivery. If the result feels too plain, add one quiet footer line or more whitespace, not an illustration, a second accent, or a marketing block.
 - **Out of scope:** Marketing newsletters, job alerts, application reminders, digests, announcements, re-engagement, surveys, or promotional copy; password-reset, password-change, email-change, or re-verification emails; an email preference center or unsubscribe flow for transactional messages; delivery webhooks, bounce/complaint handling, retries, an outbox, or a queue; Resend hosted templates, React Email, MJML, or another email framework; localization or RTL email variants; attachments; a dark-mode-specific email variant; tracking pixels or campaign analytics; IP geolocation; an account-security or session-management screen; in-app notifications; changes to authentication, session, verification, profile, application, or database behavior; and any new collection, index, or migration.
 - **Open questions:** None blocking. Deferred decisions: whether to add a delivery webhook and outbox after real volume justifies it; whether to include approximate location or IP in the sign-in alert; whether to localize the templates; whether to add an account-security screen with password change and session revocation; whether to send a delayed onboarding message; and whether a dark-mode email variant is worth maintaining.
+
+### PRD-011 — Password Reset
+
+- **Status:** Complete
+- **Problem and users:** A user who forgets their password is locked out with no recovery path. Better Auth already provides the reset flow, and PRD-010 already provides the email shell and Resend transport, so the gap is wiring and two screens.
+- **Requirements:**
+  - **Entry point:** The login form shows a `Forgot password?` link to `/forgot-password`.
+  - **Request:** `/forgot-password` takes an email (same format rule as login) and calls `authClient.requestPasswordReset({ email, redirectTo: "/reset-password" })`. It always shows `If an account exists for that email, we've sent a reset link.` so account existence is never revealed.
+  - **Email:** `passwordResetEmailContent(url, name)` in `lib/auth/email-templates.ts` uses the shared layout with the static subject `Reset your JobFlowAI password`, a `Reset password` CTA, the fallback URL, a one-hour expiry line, and a matching plain-text body. `sendPasswordResetEmail` in `lib/auth/email.ts` follows `sendVerificationEmail`: it logs the link in development without `RESEND_API_KEY` and throws in production.
+  - **Config:** `emailAndPassword.sendResetPassword`, `resetPasswordTokenExpiresIn: 60 * 60`, and `revokeSessionsOnPasswordReset: true`, so a reset signs out every device.
+  - **Reset:** `/reset-password?token=…` takes a new password and confirmation (at least 8 characters, matching) and calls `authClient.resetPassword({ newPassword, token })`. Success shows a confirmation with a link to `/login`. A missing, invalid, or expired token (including `?error=INVALID_TOKEN`) shows `This reset link is invalid or has expired.` with a link to `/forgot-password`.
+  - **UI:** Both pages reuse `AuthShell`, `PasswordField`, and the existing auth field, button, and error styles. They sit outside the `(workspace)` group like `/login`.
+- **Acceptance criteria:**
+  - Requesting a reset for a known or unknown email shows the same message; a known account receives the reset email (or the dev console logs the link).
+  - Following the link and setting a valid new password lets the user sign in with the new password only, and existing sessions are revoked.
+  - Short or mismatched passwords show field errors; an invalid or expired token shows the expiry message.
+  - `npm test`, `npm run lint`, and `npm run build` pass.
+- **Out of scope:** Signed-in password change, a "password changed" notification email, and rate-limit changes (tracked as PRD-004.10).
+- **Open questions:** None.
+
+### PRD-012 — Richer Applications: Details and Delete
+
+- **Status:** Complete
+- **Problem and users:** An application records only company, role, applied date, and status. Users cannot keep the posting link, location, salary, or notes, and they cannot remove an application from the UI even though a `DELETE` route exists. These fields were deferred by PRD-005 and PRD-006.
+- **Requirements:**
+  - **Fields:** Add optional `jobUrl` (absolute `http`/`https`, max 2048), `location` (max 200), `salary` (free text, max 100), and `notes` (max 2000). Values are trimmed; an empty value is stored as `null`. Older documents without these fields read as `null`. No index or migration is needed because the fields are optional and unindexed.
+  - **Drawer:** The create/edit drawer shows the four fields below the existing ones; Notes is a textarea. Editing only these fields never changes `appliedAt` or `statusChangedAt`.
+  - **Grid:** Add a `Location` column. Job URL, salary, and notes appear only in the drawer.
+  - **Delete:** In edit mode, the drawer shows a `Delete` action. Pressing it swaps to an inline `Delete this application?` confirmation with `Delete` and `Cancel`; there is no browser `confirm()` dialog. Confirming calls an owner-scoped `deleteApplicationAction`, closes the drawer, and revalidates `/applications` and `/dashboard`.
+  - **Data layer:** The validators, repository, serializer, Server Actions, and existing API routes all carry the new fields; ownership rules are unchanged.
+- **Acceptance criteria:**
+  - A user can save, edit, and clear each new field; invalid URLs (including `javascript:`) and overlong values show field-safe errors.
+  - Applications created before this change still load and edit normally.
+  - A user can delete an application after confirming; cancelling keeps it. Dashboard counts reflect the deletion on next load.
+  - `npm test`, `npm run lint`, and `npm run build` pass.
+- **Out of scope:** Contact fields, tags, status history, attachments, and bulk delete.
+- **Open questions:** None.

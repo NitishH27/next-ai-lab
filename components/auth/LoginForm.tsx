@@ -66,7 +66,8 @@ export default function LoginForm() {
           error={errors.password}
           autoComplete="current-password"
         />
-        {formError ? <p className="field-error" role="alert">{formError}</p> : null}
+        <p className="auth-forgot"><Link href="/forgot-password">Forgot password?</Link></p>
+        {formError ?<p className="field-error" role="alert">{formError}</p> : null}
         <button className="button button-primary" type="submit">Sign in</button>
         <div className="form-divider"><span>or</span></div>
         <button className="button button-google" type="button" disabled title="Google sign-in is coming soon">

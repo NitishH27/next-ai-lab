@@ -36,7 +36,7 @@ const nameSchema = z
   .min(1, "Full name is required.")
   .max(PROFILE_LIMITS.name, "Full name must be 200 characters or fewer.");
 
-function optionalText(max: number, message: string) {
+export function optionalText(max: number, message: string) {
   return z
     .string()
     .trim()

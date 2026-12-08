@@ -68,6 +68,11 @@ export type DbApplication = {
   appliedAt: Date;
   status: ApplicationStatus;
   statusChangedAt: Date;
+  // Optional PRD-012 details; documents created before PRD-012 omit them.
+  jobUrl?: string | null;
+  location?: string | null;
+  salary?: string | null;
+  notes?: string | null;
   createdAt: Date;
   updatedAt: Date;
 };

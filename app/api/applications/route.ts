@@ -47,12 +47,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Invalid input', errors: { appliedAt: 'Applied date cannot be in the future' } }, { status: 400 });
     }
 
-    const doc = await createApplication(session.user.id, {
-      company: parsed.data.company,
-      role: parsed.data.role,
-      appliedAt: parsed.data.appliedAt,
-      status: parsed.data.status,
-    });
+    const doc = await createApplication(session.user.id, parsed.data);
 
     if (!doc) {
       return NextResponse.json({ error: 'Internal server error' }, { status: 500 });

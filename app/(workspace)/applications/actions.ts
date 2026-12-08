@@ -3,8 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth/config";
-import { createApplication, updateApplication } from "@/lib/repositories/applications";
-import { createApplicationSchema, updateApplicationSchema } from "@/lib/validators/applications";
+import {
+  createApplication,
+  deleteApplication,
+  updateApplication,
+} from "@/lib/repositories/applications";
+import {
+  APPLICATION_DETAIL_FIELDS,
+  createApplicationSchema,
+  updateApplicationSchema,
+  type ApplicationDetails,
+} from "@/lib/validators/applications";
 import { ApplicationStatus } from "@/lib/applications";
 
 function toDateOnly(dateString: string): Date {
@@ -17,7 +26,7 @@ export async function createApplicationAction(data: {
   role: string;
   appliedAt: string;
   status?: string;
-}) {
+} & ApplicationDetails) {
   try {
     const session = await auth.api.getSession({ headers: await headers() });
     if (!session?.user?.id) {
@@ -33,6 +42,10 @@ export async function createApplicationAction(data: {
       role: data.role,
       appliedAt: new Date(data.appliedAt + "T00:00:00.000Z").toISOString(),
       status: data.status,
+      jobUrl: data.jobUrl,
+      location: data.location,
+      salary: data.salary,
+      notes: data.notes,
     });
 
     if (!parsed.success) {
@@ -46,6 +59,10 @@ export async function createApplicationAction(data: {
       role: parsed.data.role,
       appliedAt,
       status: parsed.data.status as ApplicationStatus,
+      jobUrl: parsed.data.jobUrl,
+      location: parsed.data.location,
+      salary: parsed.data.salary,
+      notes: parsed.data.notes,
     });
 
     revalidatePath("/applications");
@@ -66,7 +83,7 @@ export async function updateApplicationAction(
     role?: string;
     appliedAt?: string;
     status?: string;
-  }
+  } & ApplicationDetails
 ) {
   try {
     const session = await auth.api.getSession({ headers: await headers() });
@@ -81,6 +98,9 @@ export async function updateApplicationAction(
       updateData.appliedAt = new Date(data.appliedAt + "T00:00:00.000Z").toISOString();
     }
     if (data.status !== undefined) updateData.status = data.status;
+    for (const field of APPLICATION_DETAIL_FIELDS) {
+      if (data[field] !== undefined) updateData[field] = data[field];
+    }
 
     const parsed = updateApplicationSchema.safeParse(updateData);
     if (!parsed.success) {
@@ -93,7 +113,10 @@ export async function updateApplicationAction(
       role: string;
       appliedAt: Date;
       status: ApplicationStatus;
-    }> = {};
+    }> & ApplicationDetails = {};
+    for (const field of APPLICATION_DETAIL_FIELDS) {
+      if (parsed.data[field] !== undefined) repoUpdate[field] = parsed.data[field];
+    }
     if (parsed.data.company !== undefined) repoUpdate.company = parsed.data.company;
     if (parsed.data.role !== undefined) repoUpdate.role = parsed.data.role;
     if (parsed.data.appliedAt !== undefined) repoUpdate.appliedAt = toDateOnly(data.appliedAt!);
@@ -115,6 +138,26 @@ export async function updateApplicationAction(
   }
 }
 
+export async function deleteApplicationAction(id: string) {
+  try {
+    const session = await auth.api.getSession({ headers: await headers() });
+    if (!session?.user?.id) {
+      return { error: "Unauthorized" };
+    }
+
+    const deleted = await deleteApplication(session.user.id, id);
+    if (!deleted) {
+      return { error: "Application not found" };
+    }
+
+    revalidatePath("/applications");
+    revalidatePath("/dashboard");
+    return { success: true };
+  } catch {
+    return { error: "Failed to delete application" };
+  }
+}
+
 export async function getApplicationsAction() {
   try {
     const session = await auth.api.getSession({ headers: await headers() });
@@ -133,6 +176,10 @@ export async function getApplicationsAction() {
       appliedAt: app.appliedAt instanceof Date ? app.appliedAt.toISOString() : app.appliedAt,
       status: app.status,
       statusChangedAt: app.statusChangedAt instanceof Date ? app.statusChangedAt.toISOString() : app.statusChangedAt,
+      jobUrl: app.jobUrl ?? null,
+      location: app.location ?? null,
+      salary: app.salary ?? null,
+      notes: app.notes ?? null,
     }));
     
     return { data: serialized };

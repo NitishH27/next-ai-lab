@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  sendPasswordResetEmail,
   sendSignInAlertEmail,
   sendVerificationEmail,
   sendWelcomeEmail,
@@ -10,6 +11,7 @@ import {
   escapeHtml,
   formatSignInTime,
   getFirstName,
+  passwordResetEmailContent,
   signInAlertEmailContent,
   shouldSendSignInAlert,
   summarizeUserAgent,
@@ -56,6 +58,48 @@ test("verification email escapes HTML in the name", () => {
 test("verification email rejects unsafe URLs", () => {
   assert.throws(() => verificationEmailContent("javascript:alert(1)"));
   assert.throws(() => verificationEmailContent("/relative/verify"));
+});
+
+test("password reset email includes the link, expiry, CTA, and escaped name", () => {
+  const resetUrl = "http://localhost:3000/api/auth/reset-password/abc123?callbackURL=%2Freset-password";
+  const content = passwordResetEmailContent(resetUrl, hostileName);
+
+  assert.equal(content.subject, "Reset your JobFlowAI password");
+  assert.match(content.preheader, /expires in 1 hour/);
+  assert.match(content.text, /expires in 1 hour/);
+  assert.ok(content.text.includes(resetUrl));
+  assert.match(content.html, />Reset password</);
+  assert.match(content.html, /If the button doesn't work/);
+  assert.ok(!content.html.includes("<img"));
+  assert.match(passwordResetEmailContent(resetUrl).text, /\nHi,/);
+});
+
+test("password reset email rejects unsafe URLs", () => {
+  assert.throws(() => passwordResetEmailContent("javascript:alert(1)"));
+  assert.throws(() => passwordResetEmailContent("/relative/reset"));
+});
+
+test("password reset transport sends the reset payload", async () => {
+  const calls: FetchCall[] = [];
+  const originalFetch = globalThis.fetch;
+  const restoreEnv = withEnv({ RESEND_API_KEY: "re_test", EMAIL_REPLY_TO: undefined, NODE_ENV: "test" });
+  globalThis.fetch = async (input, init) => {
+    calls.push({ input, init });
+    return new Response("", { status: 200 });
+  };
+
+  try {
+    await sendPasswordResetEmail({ user: { email: "person@example.com", name: "Nia" }, url });
+  } finally {
+    globalThis.fetch = originalFetch;
+    restoreEnv();
+  }
+
+  assert.equal(calls.length, 1);
+  const body = JSON.parse(String(calls[0]?.init?.body)) as Record<string, string>;
+  assert.equal(body.to, "person@example.com");
+  assert.equal(body.subject, "Reset your JobFlowAI password");
+  assert.ok(body.text.includes(url));
 });
 
 test("welcome email includes the dashboard URL and getting-started points", () => {

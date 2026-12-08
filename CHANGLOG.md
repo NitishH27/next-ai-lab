@@ -2,6 +2,24 @@
 
 This file records repository changes made by Codex, with a dated title and a brief summary for each prompt that changes the project.
 
+## 2026-12-08 — Add PRD-011 password reset and PRD-012 application details and delete
+
+- Added PRD-011 and PRD-012 to `PRD.md` and their six tasks to `TASKS.md`; both are Complete.
+- Password reset: `/forgot-password` and `/reset-password`, a `Forgot password?` login link, the `forgot`/`reset` `AuthShell` variants, `passwordResetEmailContent` on the shared email layout, `sendPasswordResetEmail`, and Better Auth `sendResetPassword` (not awaited, to avoid an account-existence timing signal), a one-hour token, and session revocation on reset.
+- Applications: optional `jobUrl` (http/https only), `location`, `salary`, and `notes`, carried through validators, repository, serializer, Server Actions, and `POST /api/applications`; a `Location` grid column; drawer fields; and an inline-confirmed delete through a new `deleteApplicationAction`. No migration.
+- Styles: `.auth-forgot`, `.button-danger`, `.button-danger-filled`, textarea form-field rules, and drawer delete/optional-label styles; documented in `SYSTEM_DESIGN.md`. Updated `README.md`, `ARCHITECTURE.md`, and `detailedInfo.md`.
+- Validation: `npm test` (92 tests), `npm run lint` (0 errors; 12 pre-existing migration warnings), and `npm run build` pass. Smoke-tested on the running dev server: both reset pages render, an unknown email gets the generic reset response, and a bogus token returns `INVALID_TOKEN`. Not verified in a browser: a full reset with a real account, the drawer fields, and delete.
+
+## 2026-12-08 — Align Markdown docs with the implemented code
+
+- Checked each doc claim against the code and changed only lines that were wrong; no app code changed.
+- `TASKS.md`: moved PRD-004.0–004.9 to Done with what was actually built, added a retroactive PRD-006 Done entry, and left PRD-004.10 (no explicit `rateLimit` config) and PRD-004.11 (no auth/application integration tests or serialization spec) in To Do with the verified remaining work.
+- `PRD.md`: PRD-004 → In progress, PRD-005 → Complete, PRD-006 → Complete (no delete in the UI, as specified).
+- `AGENTS.md`: replaced the "no test framework" statements with the `npm test`/`test:integration` setup and pointed to `ARCHITECTURE.md` for the folder layout.
+- `ARCHITECTURE.md` and `detailedInfo.md`: added the `applications` and `profile` routes, `app/api/`, and `components/applications`/`components/profile` to the folder maps; removed resolved items from the `detailedInfo.md` known-gaps list and rewrote the tracker item.
+- `README.md`: the tracker no longer claims UI delete. `prerequisites.md`: the browser now needs cookies, not `sessionStorage`.
+- Validation: docs-only change; references re-checked with `grep` against the code. Tests, lint, and build were not run because no code changed.
+
 ## 2026-11-09 — Implement PRD-010 transactional signup and sign-in emails
 
 - Added `lib/auth/email-templates.ts` with one pure, table-based `renderEmailLayout`, an email-only Ink Navy/seafoam palette, hidden preheaders, matching plain-text bodies, HTML escaping, safe HTTP(S) URL validation, first-name greeting, UTC sign-in time, and short browser/OS labels.

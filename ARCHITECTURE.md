@@ -8,14 +8,21 @@ next-ai-lab/
 │   ├── (workspace)/     # URL-transparent signed-in route group
 │   │   ├── layout.tsx   # Shared server session guard and top-nav shell
 │   │   ├── dashboard/page.tsx # Dashboard route
+│   │   ├── applications/ # Applications tracker page and Server Actions
 │   │   └── profile/     # Profile page, loading/error states, and Server Action
+│   ├── api/
+│   │   ├── applications/ # GET/POST list and create; [id] PATCH/DELETE
+│   │   └── auth/[...all]/ # Better Auth endpoints
 │   ├── page.tsx         # Routes / to login or dashboard
 │   ├── login/page.tsx   # Login route
 │   ├── signup/page.tsx  # Signup route
+│   ├── forgot-password/ # Request a password reset email
+│   ├── reset-password/  # Set a new password from the emailed token
 │   ├── layout.tsx       # Root HTML shell and shared layout
 │   ├── globals.css      # Global styles
 │   └── favicon.ico      # Application icon
 ├── components/
+│   ├── applications/    # AG Grid list, create/edit drawer, and grid CSS
 │   ├── auth/            # Reusable auth layouts, controls, and forms
 │   ├── dashboard/       # Dashboard summary strip and trend chart
 │   ├── layout/          # Signed-in workspace shell and sticky top navigation
@@ -45,7 +52,8 @@ next-ai-lab/
 - Keep the root layout and global CSS in `app/layout.tsx` and `app/globals.css`.
 - As the app grows, group reusable UI in `components/`, shared helpers in `lib/`, and shared TypeScript definitions in `types/`. Create these folders only when there is code to put in them.
 - Keep reusable authentication UI in `components/auth/` and server session access in `lib/auth/`. Sessions are managed by Better Auth, and route protection stays server-side.
-- Keep transactional email content in `lib/auth/email-templates.ts` and the Resend transport in `lib/auth/email.ts`. The template module is pure and owns the shared table layout, email-only palette, escaping, safe-URL validation, and the verification, welcome, and sign-in-alert bodies. The transport reads `RESEND_API_KEY`, `EMAIL_FROM`, and `EMAIL_REPLY_TO`, sends one raw `fetch` request with a 10-second timeout, and never exposes the key. Better Auth triggers the welcome from `emailVerification.afterEmailVerification` and the alert from `databaseHooks.session.create.after` only when the user already has more than one active session. There is deliberately no welcome ledger, outbox, retry queue, or delivery webhook: verification is once-per-account and welcome/alert delivery is best effort.
+- Keep transactional email content in `lib/auth/email-templates.ts` and the Resend transport in `lib/auth/email.ts`. The template module is pure and owns the shared table layout, email-only palette, escaping, safe-URL validation, and the verification, welcome, and sign-in-alert bodies. The transport reads `RESEND_API_KEY`, `EMAIL_FROM`, and `EMAIL_REPLY_TO`, sends one raw `fetch` request with a 10-second timeout, and never exposes the key. Better Auth triggers the welcome from `emailVerification.afterEmailVerification` and the alert from `databaseHooks.session.create.after` only when the user already has more than one active session. There is deliberately no welcome ledger, outbox, retry queue, or delivery webhook: verification is once-per-account and welcome/alert delivery is best effort. The password reset email is sent from `emailAndPassword.sendResetPassword` without awaiting it, so known and unknown emails respond in the same time; reset tokens last one hour and a reset revokes every session.
+- Application detail fields (`jobUrl`, `location`, `salary`, `notes`) are listed once in `APPLICATION_DETAIL_FIELDS` in `lib/validators/applications.ts`; the validator, repository, and Server Actions loop over that list. They are optional and unindexed, so they need no migration, and older documents read them as `null`.
 - Put every signed-in page under the `app/(workspace)/` route group so it inherits the shared server session guard and `WorkspaceShell`. Keep `/login`, `/signup`, and the root `/` redirect outside the group because they are full-screen pre-authentication screens.
 - Keep the workspace frame in `components/layout/WorkspaceShell.tsx`; it owns the sticky top navigation, account and mobile disclosures, page header, skip link, and `<main id="workspace-content">` region. Pages under the group render only their content. Keep disclosure state in the shell and return focus to the trigger when Escape closes a panel.
 - Keep workspace navigation records, page labels, and titles in `lib/navigation.ts`; the top navigation, mobile menu, shell header, and account panel must read that single source rather than maintaining duplicate maps. Records with `inPrimaryNav: false` (currently `/profile`) still supply page metadata but render only from the account panel, not as primary tabs. Keep the page-to-icon mapping in `WorkspaceShell.tsx` and never fall back to the dashboard icon for another route.

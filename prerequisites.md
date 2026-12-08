@@ -10,7 +10,7 @@ AI-assisted implementation workflow defined in `AGENTS.md` and `RULES.md`.
 | Node.js | 20.9 or newer (LTS recommended) | Dev server, build, tests | Verified on `v20.14.0`. Next.js 16 requires 20.9+. |
 | npm | 10 or newer | Installing dependencies, running scripts | Ships with Node.js. Verified on `10.8.1`. |
 | Git | 2.x | Cloning and version control | Recommended, not required to run the app. |
-| Modern browser | Latest Chrome, Edge, Firefox, or Safari | Viewing the app | Needs `sessionStorage` support for the mock auth session. |
+| Modern browser | Latest Chrome, Edge, Firefox, or Safari | Viewing the app | Needs cookies enabled for the Better Auth session. |
 | Python 3 | 3.x (optional) | `suggest-lucide-icons` catalog search script | No third-party packages required. Only needed while picking icons. |
 | Internet access | — | `npm install`, Atlas connections, and the Lucide catalog lookup | The app needs network access to reach MongoDB Atlas. |
 

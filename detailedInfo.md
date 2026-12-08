@@ -50,9 +50,9 @@ signs in, and sees a dashboard that summarizes their job search:
 - how many are still waiting for a reply
 - a 12-week trend chart
 
-The long-term product goal is a full tracker where users can add, edit, and
-change the status of each application. The backend and API for that already
-exist. The tracker screens do not exist yet.
+On the `/applications` page, users add, edit, search, and change the status of
+each application in a grid with a side drawer. A profile page holds their
+personal details.
 
 ### The tech stack
 
@@ -309,6 +309,8 @@ is why the file path contains `(workspace)` but the URL is just `/dashboard`.
 | `/` | `app/page.tsx` | Server page | Redirects to `/dashboard` or `/login` |
 | `/login` | `app/login/page.tsx` | Client page | Public; redirects signed-in users to `/dashboard` in the browser |
 | `/signup` | `app/signup/page.tsx` | Client page | Public; redirects signed-in users to `/dashboard` in the browser |
+| `/forgot-password` | `app/forgot-password/page.tsx` | Server page | Public; requests a password reset email |
+| `/reset-password` | `app/reset-password/page.tsx` | Server page | Public; sets a new password from the `token` query value |
 | `/dashboard` | `app/(workspace)/dashboard/page.tsx` | Server page | Requires a session |
 | `/api/auth/*` | `app/api/auth/[...all]/route.ts` | Route handler | Better Auth endpoints |
 | `/api/applications` | `app/api/applications/route.ts` | Route handler | `GET` list, `POST` create; requires a session |
@@ -1546,7 +1548,9 @@ next-ai-lab/
 ├── app/
 │   ├── (workspace)/
 │   │   ├── layout.tsx           # session guard + workspace shell
-│   │   └── dashboard/page.tsx   # server-rendered dashboard
+│   │   ├── dashboard/page.tsx   # server-rendered dashboard
+│   │   ├── applications/        # tracker page + Server Actions
+│   │   └── profile/             # profile page, loading/error, Server Action
 │   ├── api/
 │   │   ├── applications/
 │   │   │   ├── route.ts         # GET list, POST create
@@ -1559,9 +1563,11 @@ next-ai-lab/
 │   ├── globals.css              # Tailwind import + all design tokens/styles
 │   └── favicon.ico
 ├── components/
+│   ├── applications/            # AG Grid list + create/edit drawer
 │   ├── auth/                    # centered auth shell, forms, password field
 │   ├── dashboard/               # summary strip + trend chart
-│   └── layout/                  # signed-in sticky top-navigation shell
+│   ├── layout/                  # signed-in sticky top-navigation shell
+│   └── profile/                 # profile summary card + personal-details form
 ├── lib/
 │   ├── applications.ts          # status types, summary, trend helpers
 │   ├── auth.ts                  # browser form validation helpers
@@ -1774,49 +1780,37 @@ This section is here so a beginner does not get confused when two files seem to
 disagree. When in doubt, the code is the current truth and `PRD.md` describes the
 target.
 
-1. **The README still calls authentication a mock prototype.** The code now uses
-   real Better Auth accounts, MongoDB sessions, and email verification. The
-   README's "Current status" and "Current Authentication Prototype" sections are
-   stale.
-
-2. **`components/auth/AuthRoute.tsx` is now a pass-through.** It returns its
+1. **`components/auth/AuthRoute.tsx` is now a pass-through.** It returns its
    children and does nothing else. The real guard lives in
    `app/(workspace)/layout.tsx`. The component is kept for compatibility but is
    not used by the workspace layout anymore.
 
-3. **There is no `proxy.ts` / middleware.** Redirects happen in server layouts and
+2. **There is no `proxy.ts` / middleware.** Redirects happen in server layouts and
    pages, not at the edge before routing.
 
-4. **Signed-in users visiting `/login` or `/signup` are redirected in the
+3. **Signed-in users visiting `/login` or `/signup` are redirected in the
    browser.** The page first renders a "Loading JobFlow…" state, calls
    `authClient.getSession()`, then calls `router.replace("/dashboard")`. There is
    no server-side redirect for those two pages.
 
-5. **The tracker UI does not exist yet.** The API supports create, list, update,
-   and delete, but there is no screen for adding or editing an application. The
-   dashboard reads real per-user data and shows an empty state for new accounts.
-
-6. **There is no `GET /api/applications/:id`.** The collection route supports
+4. **There is no `GET /api/applications/:id`.** The collection route supports
    `PATCH` and `DELETE`. The list route returns all of the signed-in user's
    applications.
 
-7. **The repository receives `userId` from the caller.** `PRD-004` says the
+5. **The repository receives `userId` from the caller.** `PRD-004` says the
    repository should derive it from the session. In the code, route handlers and
    pages call `getSession()` and pass `session.user.id`; the repository then
    includes that value in every filter. Isolation still holds because the ID
    always comes from the server-side session, never from request input—but the
    derivation happens one layer up.
 
-8. **`lib/applications.ts` still contains sample data and `getApplications()`.**
+6. **`lib/applications.ts` still contains sample data and `getApplications()`.**
    The dashboard no longer uses it; it reads MongoDB. The sample helper remains
    useful for the pure summary/trend tests.
 
-9. **Rate limiting is not visible in the current auth config.** `PRD-004` calls
+7. **Rate limiting is not visible in the current auth config.** `PRD-004` calls
    for Better Auth's in-memory limiter, but `lib/auth/config.ts` does not set a
-   `rateLimit` option. Treat the requirement as pending.
-
-10. **`ARCHITECTURE.md` contains a typo (`architecture.nd`).** The actual file is
-    `ARCHITECTURE.md`.
+   `rateLimit` option. Treat the requirement as pending (`TASKS.md` PRD-004.10).
 
 If you change the architecture, update `ARCHITECTURE.md`; if you change setup or
 environment variables, update `README.md` and `.env.example`; and if you change
