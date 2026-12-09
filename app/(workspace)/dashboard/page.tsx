@@ -3,10 +3,12 @@ import { getSession } from "@/lib/auth/server";
 import { listApplications } from "@/lib/repositories/applications";
 import { serializeApplication } from "@/lib/utils/serialization";
 import {
+  getDueFollowUps,
   getWeeklyApplicationCounts,
   summarizeApplications,
 } from "@/lib/applications";
 import ApplicationSummary from "@/components/dashboard/ApplicationSummary";
+import { FollowUpList } from "@/components/dashboard/FollowUpList";
 import ApplicationTrendChart from "@/components/dashboard/ApplicationTrendChart";
 
 export default async function DashboardPage() {
@@ -26,6 +28,7 @@ export default async function DashboardPage() {
       appliedAt: serialized.appliedAt,
       status: doc.status,
       statusChangedAt: serialized.statusChangedAt,
+      followUpOn: serialized.followUpOn,
     };
   }) as Array<{
     id: string;
@@ -34,6 +37,7 @@ export default async function DashboardPage() {
     appliedAt: string;
     status: "applied" | "screening" | "interview" | "offer" | "rejected" | "withdrawn";
     statusChangedAt: string;
+    followUpOn: string | null;
   }>;
 
   const summary = summarizeApplications(applications);
@@ -42,6 +46,7 @@ export default async function DashboardPage() {
   return (
     <div className="dashboard-shell">
       <ApplicationSummary summary={summary} />
+      <FollowUpList items={getDueFollowUps(applications)} />
       <ApplicationTrendChart data={weekly} />
     </div>
   );

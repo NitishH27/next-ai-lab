@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Trash2, X } from "lucide-react";
 import {
   createApplicationAction,
   deleteApplicationAction,
   updateApplicationAction,
 } from "@/app/(workspace)/applications/actions";
+import { useDrawerFocus } from "./useDrawerFocus";
 
 export type ApplicationFormData = {
   id?: string;
@@ -14,6 +15,7 @@ export type ApplicationFormData = {
   role: string;
   appliedAt: string;
   status: "applied" | "screening" | "interview" | "offer" | "rejected" | "withdrawn";
+  followUpOn: string;
   jobUrl: string;
   location: string;
   salary: string;
@@ -32,6 +34,7 @@ const emptyForm: ApplicationFormData = {
   role: "",
   appliedAt: "",
   status: "applied",
+  followUpOn: "",
   jobUrl: "",
   location: "",
   salary: "",
@@ -53,9 +56,6 @@ const statusOptions = [
   { value: "withdrawn", label: "Withdrawn" },
 ];
 
-const focusableSelector =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
 export function ApplicationFormDrawer({
   onClose,
   mode,
@@ -70,52 +70,8 @@ export function ApplicationFormDrawer({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
   const firstInputRef = useRef<HTMLInputElement>(null);
-  const onCloseRef = useRef(onClose);
 
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  });
-
-  useEffect(() => {
-    const trigger = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    firstInputRef.current?.focus();
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onCloseRef.current();
-        return;
-      }
-
-      if (event.key !== "Tab") {
-        return;
-      }
-
-      const focusable = drawerRef.current?.querySelectorAll<HTMLElement>(focusableSelector);
-      if (!focusable || focusable.length === 0) {
-        return;
-      }
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
-      trigger?.focus();
-    };
-  }, []);
+  useDrawerFocus(drawerRef, firstInputRef, onClose);
 
   const validate = () => {
     const newErrors: Record<string, string> = {};
@@ -157,6 +113,7 @@ export function ApplicationFormDrawer({
 
     setIsSubmitting(true);
     const details = {
+      followUpOn: formData.followUpOn,
       jobUrl: formData.jobUrl,
       location: formData.location,
       salary: formData.salary,
@@ -322,6 +279,24 @@ export function ApplicationFormDrawer({
                 {errors.status}
               </p>
             )}
+          </div>
+
+          <div className="form-field">
+            <label htmlFor="followUpOn">
+              Follow up on <span className="field-optional">(optional)</span>
+            </label>
+            <input
+              id="followUpOn"
+              type="date"
+              value={formData.followUpOn}
+              onChange={(e) => setFormData({ ...formData, followUpOn: e.target.value })}
+              aria-describedby="followUpOn-hint"
+            />
+            <p id="followUpOn-hint" className="field-hint">
+              {mode === "create"
+                ? "Leave empty to set it from the status, like 7 days after applying."
+                : "Changing the status resets this date unless you change it too. Clear it when no follow-up is needed."}
+            </p>
           </div>
 
           {detailFields.map((field) => (

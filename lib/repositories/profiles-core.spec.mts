@@ -3,7 +3,9 @@ import test from "node:test";
 import { ObjectId } from "mongodb";
 import type { ProfileValues } from "../profile.ts";
 import {
+  claimFollowUpDigest,
   readProfile,
+  setFollowUpEmails,
   upsertProfile,
   type ProfileCollection,
 } from "./profiles-core.ts";
@@ -141,4 +143,62 @@ test("an invalid user id returns not-found without writing", async () => {
     null,
   );
   assert.equal(fake.updateCount(), 0);
+});
+
+// A fake that honours the claim filter and the unique userId index, which the
+// shared fake above deliberately ignores.
+function createClaimCollection() {
+  const docs = new Map<string, Record<string, unknown>>();
+
+  const collection: ProfileCollection = {
+    async findOne(filter) {
+      return docs.get(filter.userId.toHexString()) ?? null;
+    },
+    async updateOne(filter, update, updateOptions) {
+      const key = filter.userId.toHexString();
+      const existing = docs.get(key);
+      const ne = (filter.followUpDigestSentOn as { $ne?: string } | undefined)?.$ne;
+      const matches = existing && (ne === undefined || existing.followUpDigestSentOn !== ne);
+
+      if (matches) {
+        docs.set(key, { ...existing, ...update.$set });
+      } else if (existing && updateOptions.upsert) {
+        throw Object.assign(new Error("duplicate key"), { code: 11000 });
+      } else if (updateOptions.upsert) {
+        docs.set(key, { ...update.$setOnInsert, ...update.$set });
+      }
+
+      return { acknowledged: true };
+    },
+  };
+
+  return { collection, docs };
+}
+
+test("the digest claim succeeds once per user per day", async () => {
+  const { collection, docs } = createClaimCollection();
+  const userId = new ObjectId().toHexString();
+
+  assert.equal(await claimFollowUpDigest(collection, userId, "2026-12-08"), true);
+  assert.equal(await claimFollowUpDigest(collection, userId, "2026-12-08"), false);
+  assert.equal(await claimFollowUpDigest(collection, userId, "2026-12-09"), true);
+
+  const doc = docs.get(userId);
+  assert.equal(doc?.followUpDigestSentOn, "2026-12-09");
+  // A claim that creates the profile keeps the PRD-009 shape.
+  assert.equal(doc?.headline, null);
+  assert.equal(doc?.linkedinUrl, null);
+});
+
+test("turning follow-up emails off creates or updates the profile", async () => {
+  const fake = createFakeCollection();
+  const userId = new ObjectId().toHexString();
+
+  assert.equal(await setFollowUpEmails(fake.collection, userId, false), true);
+  assert.equal(fake.docs.get(userId)?.followUpEmails, false);
+  assert.equal(fake.docs.get(userId)?.headline, null);
+
+  assert.equal(await setFollowUpEmails(fake.collection, userId, true), true);
+  assert.equal(fake.docs.get(userId)?.followUpEmails, true);
+  assert.equal(await setFollowUpEmails(fake.collection, "not-an-id", false), false);
 });

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  sendEmailBatch,
   sendPasswordResetEmail,
   sendSignInAlertEmail,
   sendVerificationEmail,
@@ -9,6 +10,7 @@ import {
 import {
   EMAIL_COLORS,
   escapeHtml,
+  followUpDigestEmailContent,
   formatSignInTime,
   getFirstName,
   passwordResetEmailContent,
@@ -470,6 +472,77 @@ test("verification transport surfaces a bounded non-2xx error", async () => {
     );
   } finally {
     globalThis.fetch = originalFetch;
+    restoreEnv();
+  }
+});
+
+test("follow-up digest lists items, caps at ten, escapes names, and links unsubscribe", () => {
+  const items = Array.from({ length: 12 }, (_, index) => ({
+    company: index === 0 ? hostileName : `Company ${index}`,
+    role: "Engineer",
+    daysOverdue: index,
+  }));
+  const content = followUpDigestEmailContent({
+    name: "Nia",
+    items,
+    appUrl,
+    unsubscribeUrl: "http://localhost:3000/unsubscribe?u=abc&s=sig",
+  });
+
+  assert.equal(content.subject, "12 follow-ups are due on JobFlowAI");
+  assert.match(content.text, /\(due today\)/);
+  assert.match(content.text, /\(1 day overdue\)/);
+  assert.match(content.text, /And 2 more on your dashboard\./);
+  assert.ok(!content.text.includes("Company 10"));
+  assert.ok(!content.html.includes("<img"));
+  assert.ok(content.html.includes('href="http://localhost:3000/dashboard"'));
+  assert.ok(content.html.includes("Turn off follow-up emails"));
+  assert.ok(content.text.includes("http://localhost:3000/unsubscribe?u=abc&s=sig"));
+});
+
+test("follow-up digest rejects unsafe URLs", () => {
+  const items = [{ company: "Acme", role: "Engineer", daysOverdue: 0 }];
+  assert.throws(() =>
+    followUpDigestEmailContent({ items, appUrl, unsubscribeUrl: "javascript:alert(1)" }),
+  );
+  assert.throws(() =>
+    followUpDigestEmailContent({ items, appUrl: "/relative", unsubscribeUrl: appUrl }),
+  );
+});
+
+test("batch transport posts every message in one request", async () => {
+  const calls: FetchCall[] = [];
+  const originalFetch = globalThis.fetch;
+  const restoreEnv = withEnv({ RESEND_API_KEY: "re_test", EMAIL_REPLY_TO: undefined, NODE_ENV: "test" });
+  globalThis.fetch = async (input, init) => {
+    calls.push({ input, init });
+    return new Response("", { status: 200 });
+  };
+
+  const content = verificationEmailContent(url);
+  let sent = false;
+  try {
+    sent = await sendEmailBatch([
+      { to: "a@example.com", content },
+      { to: "b@example.com", content },
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    restoreEnv();
+  }
+
+  assert.equal(sent, true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]?.input, "https://api.resend.com/emails/batch");
+  const body = JSON.parse(String(calls[0]?.init?.body)) as Record<string, string>[];
+  assert.deepEqual(body.map((message) => message.to), ["a@example.com", "b@example.com"]);
+});
+
+test("batch transport sends nothing without an API key", async () => {
+  const restoreEnv = withEnv({ RESEND_API_KEY: undefined, NODE_ENV: "test" });
+  try {
+    assert.equal(await sendEmailBatch([{ to: "a@example.com", content: verificationEmailContent(url) }]), false);
+  } finally {
     restoreEnv();
   }
 });

@@ -8,6 +8,7 @@ import {
 } from "@/lib/profile";
 import { ProfileSummary } from "@/components/profile/ProfileSummary";
 import { PersonalDetailsForm } from "@/components/profile/PersonalDetailsForm";
+import { ReminderSettings } from "@/components/profile/ReminderSettings";
 import "@/components/profile/profile.css";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +41,7 @@ export default async function ProfilePage() {
         email={user.email}
         emailVerified={Boolean(user.emailVerified)}
       />
+      <ReminderSettings enabled={stored?.followUpEmails !== false} />
     </div>
   );
 }

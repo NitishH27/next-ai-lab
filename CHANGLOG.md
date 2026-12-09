@@ -2,6 +2,27 @@
 
 This file records repository changes made by Codex, with a dated title and a brief summary for each prompt that changes the project.
 
+## 2026-12-09 — Add CSV import (PRD-016) and auth rate limiting (PRD-004.10)
+
+- `/applications` gains `Import CSV`: a drawer that previews the file (ready rows, duplicates, ignored columns, row problems by line) and imports the valid new rows. Rules live in `lib/applications-csv.ts` and run in both the browser and the server action. Limits: 500 rows and 512 KB per file, 5,000 applications per user. Imported rows without a Follow up date get none. Added `/applications-template.csv`.
+- Better Auth rate limiting now uses `database` storage (`lib/auth/rate-limit.ts`, new `rateLimit` index migration): 5 password-reset and 5 verification-email requests per IP per hour, `/get-session` exempt. This supersedes PRD-005's in-memory decision; run `npm run migrate:up` before deploying.
+- Moved the drawer focus trap into `components/applications/useDrawerFocus.ts`, shared by both drawers.
+- Validation: `npm test` (118), `npm run lint` (0 errors; 12 pre-existing warnings), and `npm run build` pass. Not run: the import flow in a browser, and the limiter against the real MongoDB collection.
+
+## 2026-12-08 — Implement PRD-013 follow-up reminders
+
+- Applications gain `followUpOn`. Defaults come from the status (applied 7, screening 5, interview 2, offer 3 days; closed statuses clear it), a date the user changes wins, and it is set from the drawer's new "Follow up on" field.
+- The dashboard shows a Follow-ups panel (due today or earlier, most overdue first) with a Done action and links that open the application drawer through `/applications?edit=<id>`.
+- Added a daily digest: `vercel.json` cron at 03:30 UTC → `app/api/cron/follow-ups` (`CRON_SECRET`), `lib/follow-up-digest.ts`, a Resend batch send, a once-per-day claim on `profiles`, and an 80/day cap. Added a profile Email reminders setting and the signed `/unsubscribe` page.
+- Decisions recorded in PRD-013: no back-fill and no separate snooze button. No migration.
+- Validation: `npm test` (108), `npm run lint` (0 errors; 12 pre-existing warnings), and `npm run build` pass. Not run: a live cron call, a real digest send, and in-browser checks of the new panel and drawer field.
+
+## 2026-12-08 — Add requirements analysis and proposed PRD-013 to PRD-015
+
+- Added `docs/requirements/requirements-jobflowai.md`. It covers: jobs to be done for follow-ups, capture, and tailoring; a solution-free need hierarchy; constraints, including no paid services, the daily cron and free email quota limits, and personal data; unvalidated assumptions, including whether a usable free AI option exists (A2); a pre-mortem; a force-ranked scope; and deferred items with triggers.
+- Added PRD-013 (follow-up reminders), PRD-014 (paste-to-fill capture plus the shared AI consent, cap, fallback, and privacy rules), and PRD-015 (tailoring assist with a grounding rule) to `PRD.md` as Proposed. Added the PRD-013.0–015.0 grilling tasks to `TASKS.md` To Do.
+- Validation: documentation only; no code changed.
+
 ## 2026-12-08 — Add PRD-011 password reset and PRD-012 application details and delete
 
 - Added PRD-011 and PRD-012 to `PRD.md` and their six tasks to `TASKS.md`; both are Complete.

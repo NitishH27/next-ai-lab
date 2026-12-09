@@ -10,6 +10,7 @@ import {
   sendWelcomeEmail,
 } from '@/lib/auth/email';
 import { shouldSendSignInAlert } from '@/lib/auth/email-templates';
+import { authRateLimit } from '@/lib/auth/rate-limit';
 import { getDb } from '@/lib/db/connect';
 import { getMongoClient } from '@/lib/db/client';
 import { env } from '@/lib/env';
@@ -98,6 +99,7 @@ const sharedAuthOptions: BetterAuthOptions = {
       },
     },
   },
+  rateLimit: authRateLimit,
   plugins: [nextCookies()],
 };
 

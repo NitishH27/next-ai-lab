@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  defaultFollowUpOn,
   getApplications,
+  getDueFollowUps,
   getWeeklyApplicationCounts,
+  nextFollowUpOn,
   summarizeApplications,
   type Application,
   type ApplicationStatus,
@@ -227,5 +230,66 @@ test("the sample records span the trend window", () => {
   assert.deepEqual(
     weeks.map((week) => week.interview),
     [0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 0, 0],
+  );
+});
+
+const utc = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+
+test("follow-up defaults use the status offsets from a UTC day", () => {
+  assert.deepEqual(defaultFollowUpOn("applied", new Date("2026-12-01T18:30:00Z")), utc("2026-12-08"));
+  assert.deepEqual(defaultFollowUpOn("screening", utc("2026-12-01")), utc("2026-12-06"));
+  assert.deepEqual(defaultFollowUpOn("interview", utc("2026-12-01")), utc("2026-12-03"));
+  assert.deepEqual(defaultFollowUpOn("offer", utc("2026-12-01")), utc("2026-12-04"));
+  assert.equal(defaultFollowUpOn("rejected", utc("2026-12-01")), null);
+  assert.equal(defaultFollowUpOn("withdrawn", utc("2026-12-01")), null);
+});
+
+test("a status change resets the follow-up unless the user changed the date", () => {
+  const now = utc("2026-12-08");
+  const previous = utc("2026-12-15");
+
+  // Status changed, date untouched (the drawer resends the stored value): reset to the default.
+  assert.deepEqual(
+    nextFollowUpOn({ previousStatus: "applied", status: "interview", previous, requested: previous, now }),
+    utc("2026-12-10"),
+  );
+  assert.deepEqual(
+    nextFollowUpOn({ previousStatus: "applied", status: "screening", previous, requested: previous, now }),
+    utc("2026-12-13"),
+  );
+  // Status changed and the user picked a new date in the same save: the user's date wins.
+  assert.deepEqual(
+    nextFollowUpOn({ previousStatus: "applied", status: "interview", previous, requested: utc("2026-12-20"), now }),
+    utc("2026-12-20"),
+  );
+  // Closing an application clears the follow-up.
+  assert.equal(nextFollowUpOn({ previousStatus: "interview", status: "rejected", previous, now }), null);
+  // User clears the date without a status change.
+  assert.equal(nextFollowUpOn({ previousStatus: "applied", previous, requested: null, now }), null);
+  // Nothing relevant changed: leave the stored value alone.
+  assert.equal(nextFollowUpOn({ previousStatus: "applied", status: "applied", previous, requested: previous, now }), undefined);
+  assert.equal(nextFollowUpOn({ previousStatus: "applied", previous: null, now }), undefined);
+});
+
+test("due follow-ups include today and earlier, most overdue first", () => {
+  const base = { appliedAt: "2026-11-01T00:00:00.000Z", statusChangedAt: "2026-11-01T00:00:00.000Z" };
+  const due = getDueFollowUps(
+    [
+      { ...base, id: "a", company: "Acme", role: "Engineer", status: "applied", followUpOn: "2026-12-08T00:00:00.000Z" },
+      { ...base, id: "b", company: "Beta", role: "Designer", status: "interview", followUpOn: "2026-12-01T00:00:00.000Z" },
+      { ...base, id: "c", company: "Cobalt", role: "Dev", status: "applied", followUpOn: "2026-12-09T00:00:00.000Z" },
+      { ...base, id: "d", company: "Delta", role: "Dev", status: "rejected", followUpOn: "2026-11-01T00:00:00.000Z" },
+      { ...base, id: "e", company: "Echo", role: "Dev", status: "applied", followUpOn: null },
+      { ...base, id: "f", company: "Foxtrot", role: "Dev", status: "applied" },
+    ],
+    new Date("2026-12-08T20:00:00.000Z"),
+  );
+
+  assert.deepEqual(
+    due.map((item) => [item.id, item.daysOverdue]),
+    [
+      ["b", 7],
+      ["a", 0],
+    ],
   );
 });

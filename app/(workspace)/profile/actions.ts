@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth/config";
-import { saveProfile } from "@/lib/repositories/profiles";
+import { saveProfile, setFollowUpEmailsEnabled } from "@/lib/repositories/profiles";
 import {
   savePersonalDetails,
   type ProfileSaveInput,
@@ -41,4 +41,15 @@ export async function savePersonalDetailsAction(
   }
 
   return result;
+}
+
+// PRD-013 reminder setting; a form action, so it reports nothing back.
+export async function setFollowUpEmailsAction(enabled: boolean): Promise<void> {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session?.user?.id) {
+    return;
+  }
+
+  await setFollowUpEmailsEnabled(session.user.id, enabled);
+  revalidatePath("/profile");
 }

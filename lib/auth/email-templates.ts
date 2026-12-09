@@ -397,3 +397,63 @@ export function signInAlertEmailContent({
     },
   );
 }
+
+export type FollowUpDigestItem = {
+  company: string;
+  role: string;
+  daysOverdue: number;
+};
+
+export const FOLLOW_UP_DIGEST_MAX_ITEMS = 10;
+
+function describeDue(daysOverdue: number): string {
+  if (daysOverdue <= 0) return "due today";
+  return daysOverdue === 1 ? "1 day overdue" : `${daysOverdue} days overdue`;
+}
+
+export function followUpDigestEmailContent({
+  name,
+  items,
+  appUrl,
+  unsubscribeUrl,
+}: {
+  name?: string | null;
+  items: FollowUpDigestItem[];
+  appUrl: string;
+  unsubscribeUrl: string;
+}): EmailContent {
+  const safeAppUrl = toSafeHttpUrl(appUrl);
+  const safeUnsubscribeUrl = toSafeHttpUrl(unsubscribeUrl);
+  if (!safeAppUrl || !safeUnsubscribeUrl) {
+    throw new Error("Follow-up digest URLs must be absolute http or https URLs.");
+  }
+
+  const shown = items.slice(0, FOLLOW_UP_DIGEST_MAX_ITEMS);
+  const moreCount = items.length - shown.length;
+  const count = items.length;
+  const greeting = createGreeting(name);
+  const intro =
+    count === 1
+      ? "1 application is ready for a follow-up:"
+      : `${count} applications are ready for a follow-up:`;
+  const lines = shown.map((item) => `${item.company} — ${item.role} (${describeDue(item.daysOverdue)})`);
+  const more = moreCount > 0 ? `And ${moreCount} more on your dashboard.` : "";
+  const noteText = "You get this email only on days when a follow-up is due.";
+
+  return buildContent(
+    count === 1 ? "1 follow-up is due on JobFlowAI" : `${count} follow-ups are due on JobFlowAI`,
+    "Follow up while it still matters, or mark them done.",
+    {
+      heading: "Follow-ups due",
+      bodyHtml:
+        paragraph(escapeHtml(greeting)) +
+        paragraph(escapeHtml(intro)) +
+        renderList(lines) +
+        (more ? paragraph(escapeHtml(more)) : ""),
+      bodyText: [greeting, "", intro, ...lines.map((line) => `- ${line}`), ...(more ? ["", more] : [])].join("\n"),
+      button: { label: "Open follow-ups", url: new URL("/dashboard", safeAppUrl).toString() },
+      noteHtml: `${escapeHtml(noteText)} <a href="${escapeHtml(safeUnsubscribeUrl)}" style="color:${EMAIL_COLORS.link};text-decoration:underline;">Turn off follow-up emails</a>.`,
+      noteText: `${noteText} Turn off follow-up emails: ${safeUnsubscribeUrl}`,
+    },
+  );
+}

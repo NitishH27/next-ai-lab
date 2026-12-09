@@ -13,6 +13,12 @@
   gap: 12px;
 }
 
+.applications-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .applications-search {
   position: relative;
   flex: 1 1 16rem;
@@ -456,6 +462,13 @@
   font-weight: 400;
 }
 
+.field-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-caption);
+  line-height: 1.45;
+}
+
 .drawer-delete {
   justify-self: start;
 }
@@ -510,9 +523,89 @@
   }
 }
 
+/* CSV import drawer (PRD-016) */
+
+.import-intro,
+.import-summary {
+  display: grid;
+  gap: 8px;
+}
+
+.import-intro p,
+.import-summary p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-ui);
+  line-height: 1.5;
+}
+
+.import-intro strong,
+.import-summary .import-summary-lead {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.import-template-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 8px;
+  min-height: var(--control-height);
+  color: var(--accent-text);
+  font-size: var(--text-ui);
+  font-weight: 500;
+  text-underline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .import-template-link:hover {
+    text-decoration: underline;
+  }
+}
+
+.form-field input[type="file"] {
+  padding-block: 0.4375rem;
+  cursor: pointer;
+}
+
+.form-field input[type="file"]::file-selector-button {
+  margin-inline-end: 12px;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-ui);
+  cursor: pointer;
+}
+
+/* Same top hairline as the delete confirmation: no nested boxes inside the drawer. */
+.import-summary {
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--border);
+}
+
+.import-errors {
+  display: grid;
+  gap: 4px;
+  max-height: 12rem;
+  margin: 0;
+  padding-inline-start: 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--danger);
+  font-size: var(--text-meta);
+  line-height: 1.45;
+}
+
 @media (max-width: 30rem) {
   .applications-toolbar {
     align-items: stretch;
+  }
+
+  .applications-toolbar .applications-actions {
+    width: 100%;
   }
 
   .applications-toolbar .button {

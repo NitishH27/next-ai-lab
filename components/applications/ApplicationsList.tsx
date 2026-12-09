@@ -33,9 +33,26 @@ type ApplicationRow = {
   location: string | null;
   salary: string | null;
   notes: string | null;
+  followUpOn: string | null;
 };
 
 const DATE_FORMAT = "DD MMM YY";
+
+function toFormData(row: ApplicationRow): ApplicationFormData {
+  return {
+    id: row.id,
+    company: row.company,
+    role: row.role,
+    appliedAt: dayjs(row.appliedAt).format("YYYY-MM-DD"),
+    status: row.status,
+    // Stored at UTC midnight, so the ISO date part is the calendar date.
+    followUpOn: row.followUpOn?.slice(0, 10) ?? "",
+    jobUrl: row.jobUrl ?? "",
+    location: row.location ?? "",
+    salary: row.salary ?? "",
+    notes: row.notes ?? "",
+  };
+}
 
 function Cell({ children }: { children: ReactNode }) {
   return <div className="app-cell">{children}</div>;
@@ -191,6 +208,18 @@ export function ApplicationsList() {
         if (!active) return;
         if (result.data) {
           setApplications(result.data);
+
+          // Dashboard follow-up links open the drawer with ?edit=<id>.
+          const editId = new URLSearchParams(window.location.search).get("edit");
+          const row = editId ? result.data.find((app) => app.id === editId) : undefined;
+          if (row) {
+            setDrawerMode("edit");
+            setEditingData(toFormData(row));
+            setIsDrawerOpen(true);
+          }
+          if (editId) {
+            window.history.replaceState(null, "", window.location.pathname);
+          }
         }
         setIsLoading(false);
       })
@@ -213,17 +242,7 @@ export function ApplicationsList() {
 
   const handleEdit = (row: ApplicationRow) => {
     setDrawerMode("edit");
-    setEditingData({
-      id: row.id,
-      company: row.company,
-      role: row.role,
-      appliedAt: dayjs(row.appliedAt).format("YYYY-MM-DD"),
-      status: row.status,
-      jobUrl: row.jobUrl ?? "",
-      location: row.location ?? "",
-      salary: row.salary ?? "",
-      notes: row.notes ?? "",
-    });
+    setEditingData(toFormData(row));
     setIsDrawerOpen(true);
   };
 

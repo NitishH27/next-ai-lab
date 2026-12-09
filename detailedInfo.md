@@ -311,6 +311,8 @@ is why the file path contains `(workspace)` but the URL is just `/dashboard`.
 | `/signup` | `app/signup/page.tsx` | Client page | Public; redirects signed-in users to `/dashboard` in the browser |
 | `/forgot-password` | `app/forgot-password/page.tsx` | Server page | Public; requests a password reset email |
 | `/reset-password` | `app/reset-password/page.tsx` | Server page | Public; sets a new password from the `token` query value |
+| `/unsubscribe` | `app/unsubscribe/page.tsx` | Server page | Public; signed link that turns off follow-up emails after a confirm click |
+| `/api/cron/follow-ups` | `app/api/cron/follow-ups/route.ts` | Route handler | Daily digest; requires `Authorization: Bearer CRON_SECRET` |
 | `/dashboard` | `app/(workspace)/dashboard/page.tsx` | Server page | Requires a session |
 | `/api/auth/*` | `app/api/auth/[...all]/route.ts` | Route handler | Better Auth endpoints |
 | `/api/applications` | `app/api/applications/route.ts` | Route handler | `GET` list, `POST` create; requires a session |
@@ -1808,9 +1810,8 @@ target.
    The dashboard no longer uses it; it reads MongoDB. The sample helper remains
    useful for the pure summary/trend tests.
 
-7. **Rate limiting is not visible in the current auth config.** `PRD-004` calls
-   for Better Auth's in-memory limiter, but `lib/auth/config.ts` does not set a
-   `rateLimit` option. Treat the requirement as pending (`TASKS.md` PRD-004.10).
+7. **Rate limiting** is configured in `lib/auth/rate-limit.ts` with Better Auth's
+   `database` storage (PRD-004.10), on in production only.
 
 If you change the architecture, update `ARCHITECTURE.md`; if you change setup or
 environment variables, update `README.md` and `.env.example`; and if you change
