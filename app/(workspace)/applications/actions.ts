@@ -5,9 +5,18 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth/config";
 import {
   createApplication,
+  createApplications,
   deleteApplication,
+  listApplications,
   updateApplication,
 } from "@/lib/repositories/applications";
+import {
+  IMPORT_MAX_BYTES,
+  MAX_APPLICATIONS_PER_USER,
+  applicationKey,
+  dropDuplicateRows,
+  parseApplicationsCsv,
+} from "@/lib/applications-csv";
 import {
   APPLICATION_DETAIL_FIELDS,
   createApplicationSchema,
@@ -169,6 +178,42 @@ export async function deleteApplicationAction(id: string) {
   }
 }
 
+// CSV import (PRD-016). Re-parses the raw text here: the browser preview is only a preview.
+export async function importApplicationsAction(csv: string) {
+  try {
+    const session = await auth.api.getSession({ headers: await headers() });
+    if (!session?.user?.id) {
+      return { error: "Unauthorized" };
+    }
+
+    if (typeof csv !== "string" || csv.length > IMPORT_MAX_BYTES) {
+      return { error: "The file is too large. Import at most 500 rows at a time." };
+    }
+
+    const parsed = parseApplicationsCsv(csv);
+    if (parsed.fatal) {
+      return { error: parsed.fatal };
+    }
+
+    const existing = await listApplications(session.user.id);
+    const { rows, duplicates } = dropDuplicateRows(
+      parsed.rows,
+      existing.map((app) => applicationKey(app.company, app.role, app.appliedAt)),
+    );
+    if (existing.length + rows.length > MAX_APPLICATIONS_PER_USER) {
+      return { error: `You can keep up to ${MAX_APPLICATIONS_PER_USER} applications. This import would go over.` };
+    }
+
+    const imported = await createApplications(session.user.id, rows);
+
+    revalidatePath("/applications");
+    revalidatePath("/dashboard");
+    return { imported, duplicates, invalid: parsed.errors.length };
+  } catch {
+    return { error: "Failed to import applications" };
+  }
+}
+
 // Form action for the dashboard Follow-ups list: clears the follow-up date.
 export async function completeFollowUpAction(id: string): Promise<void> {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -188,7 +233,6 @@ export async function getApplicationsAction() {
       return { error: "Unauthorized", data: [] };
     }
 
-    const { listApplications } = await import("@/lib/repositories/applications");
     const apps = await listApplications(session.user.id);
     
     // Serialize

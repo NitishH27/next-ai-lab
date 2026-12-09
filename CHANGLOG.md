@@ -2,6 +2,13 @@
 
 This file records repository changes made by Codex, with a dated title and a brief summary for each prompt that changes the project.
 
+## 2026-12-09 — Add CSV import (PRD-016) and auth rate limiting (PRD-004.10)
+
+- `/applications` gains `Import CSV`: a drawer that previews the file (ready rows, duplicates, ignored columns, row problems by line) and imports the valid new rows. Rules live in `lib/applications-csv.ts` and run in both the browser and the server action. Limits: 500 rows and 512 KB per file, 5,000 applications per user. Imported rows without a Follow up date get none. Added `/applications-template.csv`.
+- Better Auth rate limiting now uses `database` storage (`lib/auth/rate-limit.ts`, new `rateLimit` index migration): 5 password-reset and 5 verification-email requests per IP per hour, `/get-session` exempt. This supersedes PRD-005's in-memory decision; run `npm run migrate:up` before deploying.
+- Moved the drawer focus trap into `components/applications/useDrawerFocus.ts`, shared by both drawers.
+- Validation: `npm test` (118), `npm run lint` (0 errors; 12 pre-existing warnings), and `npm run build` pass. Not run: the import flow in a browser, and the limiter against the real MongoDB collection.
+
 ## 2026-12-08 — Implement PRD-013 follow-up reminders
 
 - Applications gain `followUpOn`. Defaults come from the status (applied 7, screening 5, interview 2, offer 3 days; closed statuses clear it), a date the user changes wins, and it is set from the drawer's new "Follow up on" field.

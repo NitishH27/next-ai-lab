@@ -36,45 +36,65 @@ export async function listApplications(userId: string) {
   return docs;
 }
 
-export async function createApplication(
-  userId: string,
-  data: {
-    company: string;
-    role: string;
-    appliedAt: Date;
-    status?: ApplicationStatus;
-    followUpOn?: Date | null;
-  } & ApplicationDetails,
+type NewApplication = {
+  company: string;
+  role: string;
+  appliedAt: Date;
+  status?: ApplicationStatus;
+  followUpOn?: Date | null;
+} & ApplicationDetails;
+
+function toNewApplicationDoc(
+  uid: ObjectId,
+  data: NewApplication,
+  now: Date,
+  useStatusDefault: boolean,
 ) {
-  const collection = await getApplicationsCollection();
-  const uid = toObjectId(userId);
-  if (!uid) throw new Error('Invalid user');
-
-  const now = new Date();
   assertAppliedAtNotFuture(data.appliedAt, now);
-  const appliedAt = data.appliedAt;
   const status = data.status || 'applied';
-
-  const result = await collection.insertOne({
+  return {
     userId: uid,
     company: data.company,
     role: data.role,
-    appliedAt,
+    appliedAt: data.appliedAt,
     status,
-    statusChangedAt: appliedAt,
+    statusChangedAt: data.appliedAt,
     jobUrl: data.jobUrl ?? null,
     location: data.location ?? null,
     salary: data.salary ?? null,
     notes: data.notes ?? null,
     followUpOn: data.followUpOn
       ? startOfUtcDay(data.followUpOn)
-      : defaultFollowUpOn(status, appliedAt),
+      : useStatusDefault
+        ? defaultFollowUpOn(status, data.appliedAt)
+        : null,
     createdAt: now,
     updatedAt: now,
-  });
+  };
+}
 
-  const doc = await collection.findOne({ _id: result.insertedId, userId: uid });
-  return doc;
+export async function createApplication(userId: string, data: NewApplication) {
+  const collection = await getApplicationsCollection();
+  const uid = toObjectId(userId);
+  if (!uid) throw new Error('Invalid user');
+
+  const doc = toNewApplicationDoc(uid, data, new Date(), true);
+  const result = await collection.insertOne(doc);
+  return collection.findOne({ _id: result.insertedId, userId: uid });
+}
+
+// CSV import (PRD-016). Rows without a follow-up date get none, not the status default,
+// so a backlog of old applications doesn't land in the digest as overdue (PRD-013's no back-fill rule).
+export async function createApplications(userId: string, rows: NewApplication[]) {
+  if (rows.length === 0) return 0;
+  const collection = await getApplicationsCollection();
+  const uid = toObjectId(userId);
+  if (!uid) throw new Error('Invalid user');
+
+  const now = new Date();
+  const docs = rows.map((row) => toNewApplicationDoc(uid, row, now, false));
+  const result = await collection.insertMany(docs);
+  return result.insertedCount;
 }
 
 export async function updateApplication(

@@ -1810,9 +1810,8 @@ target.
    The dashboard no longer uses it; it reads MongoDB. The sample helper remains
    useful for the pure summary/trend tests.
 
-7. **Rate limiting is not visible in the current auth config.** `PRD-004` calls
-   for Better Auth's in-memory limiter, but `lib/auth/config.ts` does not set a
-   `rateLimit` option. Treat the requirement as pending (`TASKS.md` PRD-004.10).
+7. **Rate limiting** is configured in `lib/auth/rate-limit.ts` with Better Auth's
+   `database` storage (PRD-004.10), on in production only.
 
 If you change the architecture, update `ARCHITECTURE.md`; if you change setup or
 environment variables, update `README.md` and `.env.example`; and if you change

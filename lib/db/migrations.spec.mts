@@ -67,6 +67,8 @@ test("migrations create the PRD-005 index set", async () => {
     ["accounts", "accounts_provider_account_unique"],
     ["verification", "verification_expiresAt_ttl"],
     ["profiles", "profiles_userId_unique"],
+    ["rateLimit", "rateLimit_key_unique"],
+    ["rateLimit", "rateLimit_lastRequest"],
   ];
 
   for (const [collection, index] of expectedIndexes) {

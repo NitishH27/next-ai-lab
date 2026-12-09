@@ -7,7 +7,7 @@ The project is also a learning environment for modern web development and struct
 ## Features
 
 - **Email/password authentication** — Signup, email verification, sign-in, password reset by email, sessions, and route guards.
-- **Applications tracker** — Create, edit, delete (with confirmation), search, and sort job applications, with optional job URL, location, salary, and notes.
+- **Applications tracker** — Create, edit, delete (with confirmation), search, and sort job applications, with optional job URL, location, salary, and notes. Import an existing spreadsheet as CSV, with a preview before anything is saved.
 - **Dashboard** — Summary metrics, a Follow-ups list of applications due for a nudge, and a 12-week application activity chart.
 - **Follow-up reminders** — Each application gets a follow-up date from its status (7 days after applying, 2 after an interview, and so on), and a daily email lists what's due. Turn it off from Profile or the email's link.
 - **Profile personal details** — View and edit your name, headline, location, website, and LinkedIn, with a read-only verified email; reachable from the account menu.
@@ -108,8 +108,8 @@ Development, test, preview, and production each use an environment-suffixed
 database: `jobflow_dev`, `jobflow_test`, `jobflow_preview`, and `jobflow_prod`.
 Development, test, and preview share the M0 development cluster; production uses a
 separate M10-or-higher cluster in `ap-south-1`. Run `npm run migrate:up` after
-configuring a new database to create the six domain collections and their indexes
-(seven collections including `migrate-mongo`'s `changelog`).
+configuring a new database to create the six domain collections, the auth `rateLimit`
+collection, and their indexes (eight collections including `migrate-mongo`'s `changelog`).
 
 Start the development server:
 
@@ -206,7 +206,8 @@ The current implementation includes:
 - A profile summary and Personal details form, reached from the account menu
 - Dashboard metrics, status breakdown, a Follow-ups list, and a 12-week activity chart
 - A daily follow-up digest (Vercel Cron at 03:30 UTC → `/api/cron/follow-ups`, authorized by `CRON_SECRET`), with an opt-out in Profile and a signed `/unsubscribe` link
-- An applications grid with search, sorting, row editing, and a create/edit drawer
+- An applications grid with search, sorting, row editing, a create/edit drawer, and CSV import (template at `/applications-template.csv`)
+- Auth rate limiting in production, stored in MongoDB so it holds across serverless instances (5 password-reset or verification emails per IP per hour)
 - Keyboard focus, RTL, reduced-motion, and 200% zoom accommodations
 
 Refer to `PRD.md` for detailed requirements and any outstanding decisions.
@@ -218,7 +219,7 @@ Future development is tracked in `TASKS.md` and governed by `PRD.md`.
 Potential improvements include:
 
 - Professional details, resume, and job-preference management
-- Production rate limiting, monitoring, and a shared limiter store
+- Monitoring, and a per-email cap on password-reset requests
 - Account security and account deletion
 - Automated component and integration tests
 - Expanded reporting and application-status history

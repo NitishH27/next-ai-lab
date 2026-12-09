@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Trash2, X } from "lucide-react";
 import {
   createApplicationAction,
   deleteApplicationAction,
   updateApplicationAction,
 } from "@/app/(workspace)/applications/actions";
+import { useDrawerFocus } from "./useDrawerFocus";
 
 export type ApplicationFormData = {
   id?: string;
@@ -55,9 +56,6 @@ const statusOptions = [
   { value: "withdrawn", label: "Withdrawn" },
 ];
 
-const focusableSelector =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
 export function ApplicationFormDrawer({
   onClose,
   mode,
@@ -72,52 +70,8 @@ export function ApplicationFormDrawer({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
   const firstInputRef = useRef<HTMLInputElement>(null);
-  const onCloseRef = useRef(onClose);
 
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  });
-
-  useEffect(() => {
-    const trigger = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    firstInputRef.current?.focus();
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onCloseRef.current();
-        return;
-      }
-
-      if (event.key !== "Tab") {
-        return;
-      }
-
-      const focusable = drawerRef.current?.querySelectorAll<HTMLElement>(focusableSelector);
-      if (!focusable || focusable.length === 0) {
-        return;
-      }
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
-      trigger?.focus();
-    };
-  }, []);
+  useDrawerFocus(drawerRef, firstInputRef, onClose);
 
   const validate = () => {
     const newErrors: Record<string, string> = {};

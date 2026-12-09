@@ -184,7 +184,7 @@ For each feature, add a section with:
 
 ### PRD-004 — Backend Foundation: Real Accounts and Application Persistence
 
-- **Status:** In progress (PRD-004.0–004.9 done; rate limiting PRD-004.10 and auth/application integration tests PRD-004.11 remain — see `TASKS.md`)
+- **Status:** In progress (PRD-004.0–004.10 done; auth/application integration tests PRD-004.11 remain — see `TASKS.md`)
 - **Problem and users:** JobFlow currently accepts any well-formed email and password, stores only a tab-scoped browser marker, and shows the same hardcoded sample applications to every user. Signed-in job seekers therefore have no real account, their session ends when the tab closes, and their application data neither exists on a server nor stays private. The project needs a server-side source of truth before the application tracker or any multi-user feature can be built.
 - **Compatibility note:** This requirement replaces PRD-001's `sessionStorage` mock session with real server-side authentication and replaces PRD-002's shared sample records with per-user persisted records. PRD-002's six statuses, counting formulas, stale rule, response-rate formula, and chart behavior remain unchanged. PRD-003's shell gains a signed-in account area and sign-out control.
 - **Database decision:** A cluster-based MongoDB Atlas deployment is the required database for this project. Use a standard Atlas replica-set cluster through its `mongodb+srv://` connection string in `ap-south-1`, deployed to be close to Vercel functions in `bom1`; do not substitute a local-only database, a non-cluster deployment, PostgreSQL, or SQLite.
@@ -253,7 +253,7 @@ For each feature, add a section with:
   - **Region and tier:** Atlas `ap-south-1` with Vercel `bom1`; production uses M10 or higher.
   - **Network and backups:** Production uses `0.0.0.0/0` on the Atlas access list with a dedicated production user, strong secret, TLS, and alerts. Cloud Backup keeps 7 days of daily snapshots. Revisit static egress or PrivateLink when it is available.
   - **Schema scope:** Six domain collections, including `profiles` for personal details (PRD-009), with professional, preference, and resume fields added by PRD-007/PRD-007.1. `applications` stays minimal; `url`, `notes`, `salary`, `location`, and contact fields arrive with the tracker PRD. No status-history collection; the current-status trend is accepted.
-  - **Rate limiting:** Better Auth's in-memory limiter for v1. The per-instance limitation is documented, and no shared rate-limit collection is added.
+  - **Rate limiting:** Better Auth's in-memory limiter for v1. The per-instance limitation is documented, and no shared rate-limit collection is added. **Superseded 2026-12-09 (PRD-004.10):** the limiter now uses Better Auth's `database` storage (a `rateLimit` collection with `rateLimit_key_unique` and `rateLimit_lastRequest` indexes) because Vercel runs many short-lived instances, so per-instance memory barely limits anything, and password reset and the follow-up digest now share Resend's free daily quota with verification emails.
   - **Naming and access:** Environment-suffixed databases; one `readWrite` user per cluster boundary for both the app and `migrate-mongo`; no Atlas admin account.
   - **Dates:** A future `appliedAt` is rejected with `400`, never clamped.
 - **Problem and users:** JobFlow needs real accounts and per-user applications, but the current schema exists only as scattered TypeScript types, an index migration, and prose in PRD-004. Without one database contract, collection names can drift from Better Auth's expectations, indexes get created by hand in the Atlas UI, dates and IDs leak BSON types to the browser, and a missing `userId` filter can expose another user's applications. Developers, migrations, tests, and future features all need the same answer for what is stored and why.
@@ -484,7 +484,7 @@ Stored document shape (Mongo shell notation; the API boundary serializes `_id`/`
 | Migrations | `migrate-mongo`, immutable after apply, idempotent, index-only rollback | Repeatable setup and safe reruns. `down` drops indexes but never collections or user data. |
 | Seeding | No demo data in any environment by default; optional dev-only seed, never auto-run | Real accounts start empty and the empty state stays testable. Trade-off: manual demo setup when showcasing the app. |
 | Connection pooling | One cached `MongoClient` per process; `maxPoolSize=10`, `serverSelectionTimeoutMS=5000` | Prevents serverless instances from exhausting Atlas connections. Trade-off: raise the pool only after measuring connection pressure. |
-| Rate limiting | Better Auth in-memory limiter for v1 | No extra datastore or collection. Trade-off: limits are per serverless instance, so horizontal scaling weakens them; move to a shared store if that becomes a problem. |
+| Rate limiting | Better Auth in-memory limiter for v1, superseded 2026-12-09 by its `database` storage | Per-instance memory barely limits anything on serverless, and reset and digest emails share the free email quota. See the superseded note under the PRD-005 decisions. |
 | Database user | One development user for the three non-production databases and one production user for `jobflow_prod`; both `readWrite` only and shared by the app and `migrate-mongo`; never an Atlas admin | Least privilege for app and migrations. `readWrite` can create indexes; if DB validators are added later, introduce a separate migration role. |
 | Network access | `0.0.0.0/0` on the Atlas access list for v1, with a dedicated production user, strong secret, TLS, and Atlas alerts | Works on Vercel plans without static egress and keeps setup simple. Trade-off: the database is reachable from any IP, so authentication and monitoring carry the protection; migrate to static egress or PrivateLink when available. |
 | Backups | Cloud Backup on production, daily snapshots, at least 7-day retention, one restore drill before launch | Protects against accidental deletes and bad migrations. Development and test rely on re-seeding, not backups. |
@@ -557,7 +557,7 @@ None blocking implementation. These are intentionally deferred and have a named 
 - **Account deletion and retention:** Add a deletion policy, cascade or anonymization, and purge job before a public launch. V1 has no account-deletion UI.
 - **Static egress or PrivateLink:** Move production off `0.0.0.0/0` when Vercel static egress or Atlas PrivateLink is available. This is a deployment change, not a schema change.
 - **Status history:** Add an `applicationEvents` collection only if accurate historical trends or an audit trail become required. The current-status trend is accepted for v1.
-- **Shared rate limiting:** Replace the in-memory limiter with a shared store only when traffic or horizontal scaling makes per-instance limits insufficient.
+- **Shared rate limiting:** Done 2026-12-09 with Better Auth's `database` storage (PRD-004.10). Next step, if a spread-out attack spends the email quota: a per-email cap on reset requests.
 - **Tracker fields:** Add `url`, `notes`, `salary`, `location`, and contact fields with PRD-006 (tracker UI), using additive migrations.
 - **Profile fields:** Add `summary`, `skills`, `experience`, `education`, `targetRoles`, `preferredLocations`, `workMode`, `employmentType`, and `resume` with PRD-007/PRD-007.1, using additive migrations. PRD-009 writes only the personal-details fields and must tolerate their absence.
 - **Trusted origins:** Confirm the production `BETTER_AUTH_URL` and trusted origins in PRD-004. This is a deployment configuration detail, not a schema question.
@@ -1043,3 +1043,25 @@ None blocking implementation. These are intentionally deferred and have a named 
   - `npm test`, `npm run lint`, and `npm run build` pass.
 - **Out of scope:** Generating or exporting resume files (PDF/DOCX), resume file upload and parsing (PRD-007 phase), interview prep, multiple base resumes, sending applications, and numeric match scores.
 - **Open questions:** Where should tailoring live: a tab in the drawer or a dedicated application detail page (the drawer is 28rem wide)? Does A4 hold (do users keep a plain-text resume)?
+
+### PRD-016 — CSV Import
+
+- **Status:** Complete
+- **Analysis:** `docs/requirements/requirements-jobflowai.md` (J2: slow capture). Most job hunters already track applications in a spreadsheet; without a way to bring that in, they don't switch.
+- **Problem and users:** A new user with an existing spreadsheet has to retype every application, one drawer at a time.
+- **Requirements:**
+  - **Entry point:** `/applications` shows a secondary `Import CSV` button (Lucide `file-up`) next to `Add application`, in the toolbar and in the empty state. It opens an import drawer.
+  - **File:** A CSV with a header row, at most 500 data rows and 512 KB (under the 1 MB Server Action body limit). Required columns: Company, Role, Applied date. Optional: Status, Follow up, Job URL, Location, Salary, Notes. Common header names are accepted (for example `Job Title`, `Date Applied`, `Stage`, `Link`, `City`, `CTC`, `Comments`), compared case- and punctuation-insensitively. Unknown columns are ignored and listed. A downloadable template lives at `/applications-template.csv` (UTF-8 with BOM so Excel keeps `₹`).
+  - **Dates:** `2026-03-14`, `14/03/2026` (day first; `-` and `.` also work), and `14 Mar 2026` / `14-Mar-26`. Impossible dates such as `31/02/2026` are rejected. A future applied date is rejected.
+  - **Rows:** Each row runs through the same `createApplicationSchema` as the drawer. Empty status means `applied`. Bad rows are skipped and listed by spreadsheet line number with the reason; good rows still import.
+  - **Duplicates:** A row with the same company, role, and applied day (case-insensitive) as a tracked application, or as an earlier row in the file, is skipped and counted.
+  - **Preview, then import:** The drawer parses the file in the browser and shows how many rows are ready, duplicates, ignored columns, and row problems before anything is saved. The server action re-parses the raw text (the preview is not trusted), inserts the valid new rows with one `insertMany`, and reports imported, duplicate, and invalid counts.
+  - **Follow-ups:** Imported rows keep a Follow up date from the file; rows without one get no follow-up date, not the status default, so an imported backlog doesn't land in the digest as overdue (same reasoning as PRD-013's no back-fill decision).
+  - **Limits:** At most 5,000 applications per user; an import that would go over is refused.
+- **Acceptance criteria:**
+  - Importing the template adds two applications; importing it again adds none and reports two duplicates.
+  - A file missing a required column, empty, or over 500 rows is refused with one clear message and saves nothing.
+  - A row with a missing company, a bad date, an unknown status, or a non-http URL is listed with its line number and skipped.
+  - `npm test`, `npm run lint`, and `npm run build` pass, with tests for the CSV parser, dates, header aliases, row errors, limits, duplicates, and the template.
+- **Out of scope:** Export, a column-mapping screen, Excel (`.xlsx`) files, month-first dates, undoing an import, and importing from job portals.
+- **Open questions:** None.
